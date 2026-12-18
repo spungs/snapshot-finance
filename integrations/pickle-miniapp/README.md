@@ -1,6 +1,6 @@
 # 피클 미니앱: 스냅샷 포트폴리오
 
-피클에서 스냅샷 포트폴리오(내 포트폴리오 + 위임받은 포트폴리오)를 조회하고, 종목 추가·줄이기·정정·삭제와 예수금 설정을 하는 미니앱입니다. 실제 주문은 하지 않고 **기록만** 바꿉니다.
+피클에서 스냅샷 포트폴리오(내 포트폴리오 + 위임받은 포트폴리오)를 조회하고, 종목 추가·줄이기·정정·삭제, 예수금 설정, 계좌 순서 변경을 하는 미니앱입니다. 실제 주문은 하지 않고 **기록만** 바꿉니다.
 
 | 파일 | 내용 |
 |---|---|
@@ -53,7 +53,7 @@
 - 변경 결과의 portfolioId 가 의도한 포트폴리오인지 확인한다.
 
 조회
-- GET /api/get_portfolio?portfolio=… : 요약(원화), accounts, cashAccounts, holdings.
+- GET /api/get_portfolio?portfolio=… : 요약(원화), accounts(이름, 표시 순서대로), accountList([{id, name}]), cashAccounts, holdings.
   holdings 의 averagePrice·currentPrice·currentValue·profit 은 종목 통화(currency) 기준(USD 종목은 달러), summary 는 원화.
   currentPrice 가 0 이면 시세를 아직 못 받은 것이다. 손익을 말하지 않는다.
 
@@ -81,6 +81,10 @@
 - 추가·줄이기를 해도 예수금은 자동으로 바뀌지 않는다. 사용자가 원할 때만 바꾼다.
 - 없는 label 이면 새로 생기고, 같은 이름의 계좌도 함께 만들어진다. 오타로 새 label 이 생기지 않게 기존 label 을 그대로 쓴다.
 
+계좌 순서 — POST /api/reorder_accounts
+- body: {accountIds: [get_portfolio 의 accountList[].id 전체를 원하는 순서로], portfolio?}
+- 일부만 보내면 거절된다. 스냅샷 웹앱의 계좌 순서도 같이 바뀐다.
+
 공통 규칙
 - 변경 후에는 before/after(수량·평단가 또는 금액)를 한 줄로 보고한다.
 - 거래일시·메모는 저장하지 않는다. 사용자가 날짜를 말해도 기록은 오늘 상태로 바뀐다는 점만 짧게 알린다.
@@ -107,6 +111,7 @@
 | POST | `/api/set_holding` | 보유 정정 |
 | POST | `/api/delete_holding` | 보유 삭제 |
 | POST | `/api/set_cash` | 예수금 설정 |
+| POST | `/api/reorder_accounts` | 계좌 표시 순서 변경 `{accountIds}` |
 
 - 숫자는 `"10"`, `"1,000"` 같은 문자열도 받아 숫자로 바꿔 보냅니다.
 - `portfolio` 는 이름·id·`나` 모두 됩니다. 이름이면 목록을 한 번 더 조회해 id 로 바꿉니다.
@@ -133,6 +138,7 @@
   "summary": { "totalInvested": 81675669, "totalStockValue": 78276732, "totalProfit": -3398937,
                "profitRatePct": -4.16, "cashBalance": 2975000, "totalAsset": 81251732, "usdKrw": 1342.95 },
   "accounts": ["장기 투자(NH나무증권)", "잡동사니"],
+  "accountList": [{ "id": "b1c6…", "name": "장기 투자(NH나무증권)" }, { "id": "cmp2…", "name": "잡동사니" }],
   "cashAccounts": [{ "label": "장기 투자(NH나무증권)", "amount": 735000 }],
   "holdings": [{
     "holdingId": "cmj2q64pm…", "account": "장기 투자(NH나무증권)", "stockCode": "TSLA", "name": "테슬라",
@@ -202,6 +208,13 @@ SELL 응답:
 { "ok": true, "data": { "portfolioId": "cmj2…", "label": "토스증권", "before": 0, "after": 50000, "totalCash": 3025000 } }
 ```
 
+### PUT `/accounts/order`
+`{ "accountIds": ["cmp2…", "b1c6…"] }` — 계좌 **전체** id 를 원하는 순서로. 빠지거나 중복·남의 계좌면 400.
+```json
+{ "ok": true, "data": { "portfolioId": "cmj2…", "accounts": [{ "id": "cmp2…", "name": "잡동사니" }, { "id": "b1c6…", "name": "장기 투자(NH나무증권)" }] } }
+```
+`accounts`·`accountList` 는 이 순서(웹앱 계좌 화면과 같은 `displayOrder`)로 내려옵니다.
+
 ### 에러 코드
 
 | 코드 | HTTP | 뜻 |
@@ -230,4 +243,5 @@ SELL 응답:
 - **응답 시간**: 조회는 서버가 시세를 붙여서 돌려줍니다. 시세 캐시가 비어 있으면 몇 초 걸릴 수 있습니다(외부 시세 호출 5초 제한). 미니앱은 서버를 8초까지 기다리고, `/api/load` 는 목록과 포트폴리오를 병렬로 가져옵니다.
 - **변경 요청은 자동 재시도하지 않습니다.** 시간 초과로 끝나면 서버에 반영됐을 수도 있어서, 포트폴리오를 다시 조회해 확인합니다.
 - **무상태**: 전역 변수에 상태를 두지 않습니다. 설정은 `DATA_DIR`(기본 `./data`)의 `config.json` 뿐이고 git에 올라가지 않습니다.
-- **화면**: 세로 화면 기준, 시스템 다크/라이트 모드를 따르고, 하단에 `safe-area-inset-bottom` 여백이 있습니다. 확인 창은 페이지 안 시트로 띄웁니다(`alert`/`confirm` 없음). 선택한 포트폴리오는 기기 `localStorage` 에만 기억합니다.
+- **화면**: 세로 화면 기준, 시스템 다크/라이트 모드를 따르고, 하단에 `safe-area-inset-bottom` 여백이 있습니다. 확인 창은 페이지 안 시트로 띄웁니다(`alert`/`confirm` 없음). 선택한 포트폴리오와 보기(종목별/계좌별)는 기기 `localStorage` 에만 기억합니다.
+- **화면 구성**: 총자산 아래 자산 구성 막대(상위 6종목 + 그 외 + 예수금). 종목별 보기는 같은 종목을 계좌 구분 없이 합쳐 원화 평가금액 순으로, 계좌별 보기는 계좌 순서대로 보여줍니다. 추가·줄이기 화면은 저장 전에 결과(보유 수량·평단가 변화)를 미리 보여주고, 금액 입력은 입력하는 동안 천 단위 콤마와 "만/억" 읽기 도움말을 붙입니다. 계좌 순서는 손잡이를 끌어서(키보드는 ↑/↓) 바꿉니다.

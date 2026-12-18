@@ -7,131 +7,269 @@
 <title>스냅샷</title>
 <style>
   :root {
-    --bg: #F2F4F6; --fg: #191F28; --card: #FFFFFF; --muted: #5F6B7A; --line: rgba(0,19,43,.08);
-    --primary: #3182F6; --profit: #F04452; --loss: #3182F6; --field: #F2F4F6; --overlay: rgba(0,0,0,.4);
-    --danger: #F04452;
+    --bg: #F2F4F6; --fg: #191F28; --card: #FFFFFF; --muted: #6B7684; --faint: #8B95A1;
+    --line: rgba(0, 19, 43, .07); --field: #F2F4F6; --pressed: rgba(0, 19, 43, .05);
+    --primary: #3182F6; --primary-weak: rgba(49, 130, 246, .1); --on-primary: #FFFFFF;
+    --profit: #F04452; --loss: #3182F6; --danger: #F04452; --danger-weak: rgba(240, 68, 82, .1);
+    --overlay: rgba(0, 0, 0, .42); --cash: #D1D6DB; --other: #ADB5BD; --seg-on: #FFFFFF;
+    --radius: 18px;
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --bg: #17171C; --fg: #ECEFF2; --card: #202027; --muted: #8B95A1; --line: rgba(255,255,255,.08);
-      --primary: #4593FC; --profit: #F66570; --loss: #4593FC; --field: #2C2C35; --overlay: rgba(0,0,0,.6);
-      --danger: #F66570;
+      --bg: #17171C; --fg: #ECEFF2; --card: #202027; --muted: #9EA7B3; --faint: #7D8691;
+      --line: rgba(255, 255, 255, .07); --field: #2C2C35; --pressed: rgba(255, 255, 255, .05);
+      --primary: #4593FC; --primary-weak: rgba(69, 147, 252, .16);
+      --profit: #F66570; --loss: #4593FC; --danger: #F66570; --danger-weak: rgba(246, 101, 112, .14);
+      --overlay: rgba(0, 0, 0, .62); --cash: #4E5968; --other: #6B7684; --seg-on: #41414D;
     }
   }
+
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; background: var(--bg); color: var(--fg); }
   body {
-    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", system-ui, sans-serif;
-    font-size: 15px; line-height: 1.45;
-    padding: env(safe-area-inset-top) 0 calc(84px + env(safe-area-inset-bottom));
+    font-family: "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
+    font-size: 15px; line-height: 1.45; -webkit-font-smoothing: antialiased;
+    padding: env(safe-area-inset-top) 0 calc(88px + env(safe-area-inset-bottom));
   }
-  button, input, select { font: inherit; color: inherit; }
-  button { cursor: pointer; border: 0; background: none; }
-  .wrap { max-width: 560px; margin: 0 auto; padding: 12px 16px; }
+  body.locked { overflow: hidden; }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; border: 0; background: none; padding: 0; text-align: inherit; }
+  :focus { outline: none; }
+  :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 10px; }
+  p, h1, h2, h3, ul, dl, dd { margin: 0; padding: 0; }
+  ul { list-style: none; }
   .hidden { display: none !important; }
   .num { font-variant-numeric: tabular-nums; }
-  .muted { color: var(--muted); }
   .profit { color: var(--profit); }
   .loss { color: var(--loss); }
+  .muted { color: var(--muted); }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-  header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 0 12px; }
-  header h1 { font-size: 20px; margin: 0; }
-  .icon-btn { padding: 8px 10px; border-radius: 10px; color: var(--muted); font-size: 14px; }
-  .chips { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 12px; scrollbar-width: none; }
-  .chip { flex: none; padding: 7px 14px; border-radius: 999px; background: var(--card); color: var(--muted); font-size: 14px; font-weight: 600; }
-  .chip.on { background: var(--fg); color: var(--bg); }
+  .wrap { max-width: 560px; margin: 0 auto; padding: 8px 16px 16px; }
 
-  .card { background: var(--card); border-radius: 18px; padding: 18px; margin-bottom: 12px; }
-  .total-label { font-size: 13px; color: var(--muted); }
-  .total { font-size: 28px; font-weight: 700; margin: 2px 0 14px; letter-spacing: -.5px; }
-  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px; }
-  .stat .k { font-size: 12px; color: var(--muted); }
-  .stat .v { font-weight: 600; }
-  .stat.tap { text-align: left; padding: 0; }
-  .stat.tap .k::after { content: " ›"; }
+  /* ── 상단 ── */
+  .top { display: flex; align-items: center; gap: 8px; min-height: 48px; }
+  .top h1 { font-size: 20px; font-weight: 700; flex: 1; }
+  .portfolios { display: flex; gap: 6px; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  .portfolios::-webkit-scrollbar { display: none; }
+  .pchip { flex: none; padding: 7px 14px; border-radius: 999px; font-size: 15px; font-weight: 600; color: var(--muted); }
+  .pchip[aria-pressed="true"] { background: var(--card); color: var(--fg); }
+  .icon-btn { flex: none; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 12px; color: var(--muted); }
+  .icon-btn:active { background: var(--pressed); }
+  .icon-btn svg { width: 22px; height: 22px; }
+  .icon-btn.spin svg { animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
 
-  .group-title { font-size: 13px; color: var(--muted); font-weight: 600; margin: 18px 4px 6px; }
-  .list { background: var(--card); border-radius: 18px; overflow: hidden; }
-  .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; padding: 14px 16px; text-align: left; border-top: 1px solid var(--line); }
-  .row:first-child { border-top: 0; }
-  .row .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .row .sub { font-size: 13px; color: var(--muted); }
-  .row .left { min-width: 0; }
-  .row .right { text-align: right; flex: none; }
-  .row .sub.profit { color: var(--profit); }
-  .row .sub.loss { color: var(--loss); }
-  .empty { padding: 28px 16px; text-align: center; color: var(--muted); }
+  /* ── 요약 ── */
+  .card { background: var(--card); border-radius: var(--radius); }
+  .summary { padding: 20px 20px 18px; margin-top: 8px; }
+  .label { font-size: 13px; color: var(--muted); }
+  .total { font-size: 30px; font-weight: 700; letter-spacing: -.6px; line-height: 1.25; margin-top: 2px; }
+  .pl { font-size: 15px; font-weight: 600; margin-top: 2px; }
+  .mix { display: flex; height: 10px; border-radius: 5px; overflow: hidden; gap: 2px; margin: 18px 0 10px; background: var(--field); }
+  .mix span { display: block; min-width: 3px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--muted); }
+  .legend li { display: flex; align-items: center; gap: 5px; white-space: nowrap; }
+  .legend i { width: 8px; height: 8px; border-radius: 2px; flex: none; }
+  .legend b { font-weight: 600; color: var(--fg); }
+  .legend em { font-style: normal; max-width: 9em; overflow: hidden; text-overflow: ellipsis; }
+  .split { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+  .split > * { min-width: 0; padding-right: 8px; }
+  .split .v { font-size: 14px; font-weight: 600; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .split-btn { border-radius: 10px; margin: -6px -8px; padding: 6px 8px; }
+  .split-btn:active { background: var(--pressed); }
+  .split-btn .label::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-left: 4px; border-right: 1.5px solid currentColor; border-top: 1.5px solid currentColor; transform: translateY(-1px) rotate(45deg); }
 
-  .bar { position: fixed; left: 0; right: 0; bottom: 0; background: var(--card); border-top: 1px solid var(--line); padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); }
-  .bar .inner { max-width: 560px; margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .btn { display: block; width: 100%; padding: 13px; border-radius: 14px; font-weight: 700; text-align: center; background: var(--field); }
-  .btn.primary { background: var(--primary); color: #fff; }
+  /* ── 보기 전환 ── */
+  .toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 22px 0 10px; }
+  .seg { display: inline-flex; padding: 3px; border-radius: 12px; background: var(--field); }
+  .toolbar .seg { background: rgba(127, 127, 127, .12); }
+  .seg button { padding: 6px 14px; border-radius: 9px; font-size: 14px; font-weight: 600; color: var(--muted); }
+  .seg button[aria-selected="true"] { background: var(--seg-on); color: var(--fg); box-shadow: 0 1px 2px rgba(0, 0, 0, .06); }
+  .seg-full { display: flex; margin-bottom: 18px; }
+  .seg-full button { flex: 1; text-align: center; padding: 9px 0; font-size: 15px; }
+  .text-btn { font-size: 14px; font-weight: 600; color: var(--primary); padding: 6px 4px; border-radius: 8px; }
+  .text-btn:active { background: var(--pressed); }
+  .fx { font-size: 12px; color: var(--faint); }
+
+  /* ── 목록 ── */
+  .group + .group { margin-top: 18px; }
+  .group-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 0 4px 8px; }
+  .group-head h3 { font-size: 14px; font-weight: 600; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .group-head span { font-size: 13px; color: var(--muted); flex: none; }
+  .list { background: var(--card); border-radius: var(--radius); padding: 4px 0; }
+  .row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 20px; min-height: 64px; }
+  .row:active { background: var(--pressed); }
+  .row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .row-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row-sub { font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row-side { flex: none; display: flex; flex-direction: column; align-items: flex-end; }
+  .row-value { font-weight: 600; }
+  .row-rate { font-size: 13px; color: var(--muted); }
+  .row-rate.profit { color: var(--profit); }
+  .row-rate.loss { color: var(--loss); }
+  .dot { width: 8px; height: 8px; border-radius: 2px; flex: none; }
+  .empty { padding: 36px 20px; text-align: center; color: var(--muted); }
+  .empty .btn { margin-top: 14px; width: auto; display: inline-block; padding: 11px 20px; }
+
+  /* ── 스켈레톤 ── */
+  .sk { background: var(--field); border-radius: 8px; animation: pulse 1.2s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .55; } }
+
+  /* ── 하단 바 ── */
+  .bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; background: linear-gradient(to top, var(--bg) 70%, transparent); padding: 14px 16px calc(12px + env(safe-area-inset-bottom)); }
+  .bar .inner { max-width: 560px; margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .btn { display: block; width: 100%; padding: 14px 12px; border-radius: 14px; font-weight: 700; font-size: 16px; text-align: center; background: var(--field); color: var(--fg); }
+  .btn:active { filter: brightness(.95); }
+  .bar .btn:not(.primary) { background: var(--card); }
+  .btn.primary { background: var(--primary); color: var(--on-primary); }
   .btn.danger { background: var(--danger); color: #fff; }
-  .btn:disabled { opacity: .5; }
-  .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+  .btn:disabled { opacity: .4; cursor: default; filter: none; }
+  .btn-pair { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; }
 
-  .sheet-overlay { position: fixed; inset: 0; background: var(--overlay); display: flex; align-items: flex-end; justify-content: center; z-index: 10; }
-  .sheet { width: 100%; max-width: 560px; max-height: 88vh; overflow-y: auto; background: var(--card); border-radius: 20px 20px 0 0; padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); }
-  .sheet-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 14px; }
-  .sheet-head h2 { font-size: 18px; margin: 0; }
-  .close { color: var(--muted); padding: 2px 6px; font-size: 14px; }
-  label.field { display: block; margin-bottom: 12px; }
-  label.field > span { display: block; font-size: 13px; color: var(--muted); margin-bottom: 5px; }
-  .input, select.input { width: 100%; padding: 12px 14px; border-radius: 12px; border: 0; background: var(--field); outline: none; }
-  select.input { -webkit-appearance: none; appearance: none; min-height: 46px; }
-  .input:focus { box-shadow: 0 0 0 2px var(--primary); }
-  .hint { font-size: 12px; color: var(--muted); margin: -6px 0 12px; }
-  .err { color: var(--danger); font-size: 13px; margin: 8px 0 0; white-space: pre-wrap; }
-  .pick { display: block; width: 100%; text-align: left; padding: 11px 12px; border-radius: 12px; }
-  .pick:active, .pick.on { background: var(--field); }
-  .pick .sub { font-size: 12px; color: var(--muted); }
-  .selected { display: flex; justify-content: space-between; align-items: center; padding: 11px 14px; border-radius: 12px; background: var(--field); margin-bottom: 12px; }
-  .kv { display: flex; justify-content: space-between; padding: 6px 0; font-size: 14px; }
-  .kv .k { color: var(--muted); }
-  .divider { height: 1px; background: var(--line); margin: 14px 0; }
-  .confirm { margin-top: 12px; padding: 12px; border-radius: 12px; background: var(--field); }
-  .confirm .btn:not(.danger) { background: var(--card); }
-  .inline { display: flex; gap: 8px; }
-  .inline .input { min-width: 0; flex: 1; }
-  .inline .btn { flex: none; width: auto; padding: 0 18px; white-space: nowrap; }
+  /* ── 시트 ── */
+  .overlay { position: fixed; inset: 0; z-index: 10; background: var(--overlay); display: flex; align-items: flex-end; justify-content: center; animation: fade .18s ease-out; }
+  .sheet { width: 100%; max-width: 560px; max-height: 90vh; display: flex; flex-direction: column; background: var(--card); border-radius: 22px 22px 0 0; animation: rise .24s cubic-bezier(.2, .8, .2, 1); }
+  .sheet:focus-visible { outline: none; }
+  .grabber { width: 36px; height: 4px; border-radius: 2px; background: var(--line); margin: 8px auto 0; flex: none; background: rgba(127, 127, 127, .3); }
+  .sheet-head { display: flex; align-items: flex-start; gap: 12px; padding: 12px 20px 4px; flex: none; }
+  .sheet-head .titles { flex: 1; min-width: 0; }
+  .sheet-head h2 { font-size: 20px; font-weight: 700; line-height: 1.3; }
+  .sheet-head .sub { font-size: 13px; color: var(--muted); margin-top: 2px; }
+  .sheet-head .text-btn { color: var(--muted); font-weight: 500; flex: none; }
+  .sheet-body { padding: 14px 20px calc(20px + env(safe-area-inset-bottom)); overflow-y: auto; overscroll-behavior: contain; }
+  @keyframes fade { from { opacity: 0; } }
+  @keyframes rise { from { transform: translateY(100%); } }
+  @media (prefers-reduced-motion: reduce) {
+    .overlay, .sheet, .sk, .icon-btn.spin svg { animation: none; }
+  }
 
-  .toast { position: fixed; left: 50%; bottom: calc(92px + env(safe-area-inset-bottom)); transform: translateX(-50%); max-width: calc(100% - 32px); background: var(--fg); color: var(--bg); padding: 11px 16px; border-radius: 12px; font-size: 14px; z-index: 20; }
-  .banner { background: var(--card); border-radius: 14px; padding: 14px 16px; margin-bottom: 12px; }
-  .banner .err { margin: 0 0 10px; }
-  .loading { padding: 48px 0; text-align: center; color: var(--muted); }
+  /* ── 입력 ── */
+  .field { display: block; margin-bottom: 14px; }
+  .field-label { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+  .box { display: flex; align-items: center; gap: 8px; padding: 0 14px; min-height: 52px; border-radius: 14px; background: var(--field); box-shadow: inset 0 0 0 1.5px transparent; transition: box-shadow .15s; }
+  .box:focus-within { box-shadow: inset 0 0 0 1.5px var(--primary); }
+  .box input { flex: 1; min-width: 0; border: 0; background: none; padding: 14px 0; font-size: 17px; font-weight: 600; outline: none; }
+  .box input::placeholder { color: var(--faint); font-weight: 500; }
+  .box .unit { font-size: 15px; color: var(--muted); flex: none; }
+  .box .chip-btn { flex: none; font-size: 13px; font-weight: 600; color: var(--primary); background: var(--primary-weak); padding: 6px 10px; border-radius: 8px; }
+  .helper { display: block; font-size: 13px; color: var(--muted); margin-top: 6px; min-height: 0; }
+  .helper:empty { display: none; }
+  .err { color: var(--danger); font-size: 14px; margin: 4px 0 12px; white-space: pre-wrap; }
+  .err:empty { display: none; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { padding: 9px 14px; border-radius: 12px; font-size: 14px; font-weight: 600; background: var(--field); color: var(--fg); display: inline-flex; gap: 6px; align-items: baseline; }
+  .chip small { font-size: 12px; font-weight: 500; color: var(--muted); }
+  .chip[aria-pressed="true"] { background: var(--primary-weak); color: var(--primary); box-shadow: inset 0 0 0 1.5px var(--primary); }
+  .chip[aria-pressed="true"] small { color: var(--primary); }
+
+  .picks { margin: 2px -8px 8px; }
+  .pick { display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 8px; border-radius: 12px; }
+  .pick:active { background: var(--pressed); }
+  .pick .row-main { gap: 1px; }
+  .pick-badge { flex: none; font-size: 12px; color: var(--muted); }
+  .selected { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 14px; background: var(--field); margin-bottom: 18px; }
+  .selected .row-main { gap: 1px; }
+  .section-label { font-size: 13px; color: var(--muted); margin: 0 0 8px; }
+  .block { margin-bottom: 18px; }
+
+  .preview { border-radius: 14px; background: var(--field); padding: 12px 16px; margin: 4px 0 14px; font-size: 14px; }
+  .preview .kv { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; }
+  .preview .kv span:first-child { color: var(--muted); }
+  .preview .kv span:last-child { font-weight: 600; text-align: right; }
+  .preview .note { color: var(--muted); }
+  .preview.warn { background: var(--danger-weak); color: var(--danger); }
+
+  /* ── 종목 상세 ── */
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 14px 16px; border-radius: 14px; background: var(--field); margin-bottom: 18px; }
+  .stats .v { font-size: 16px; font-weight: 700; margin-top: 1px; }
+  .stats .r { font-size: 13px; font-weight: 600; }
+  .hcard { border-radius: 16px; box-shadow: inset 0 0 0 1px var(--line); padding: 14px 16px; }
+  .hcard + .hcard { margin-top: 10px; }
+  .hcard-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+  .hcard-head b { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hcard-head .num { font-weight: 700; flex: none; }
+  .hcard-meta { font-size: 13px; color: var(--muted); margin-top: 3px; }
+  .actions { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 12px; }
+  .actions button { padding: 9px 0; border-radius: 10px; background: var(--field); font-size: 14px; font-weight: 600; text-align: center; }
+  .actions button:active { filter: brightness(.95); }
+  .actions .del { color: var(--danger); }
+  .slot:not(:empty) { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+  .confirm-text { font-size: 14px; margin-bottom: 12px; }
+
+  /* ── 예수금 ── */
+  .cash-total { display: flex; justify-content: space-between; align-items: baseline; padding: 0 0 14px; }
+  .cash-total .num { font-size: 22px; font-weight: 700; }
+  .cash-list { margin: 0 -8px; }
+  .cash-row + .cash-row { border-top: 1px solid var(--line); }
+  .cash-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; padding: 14px 8px; border-radius: 12px; }
+  .cash-head:active { background: var(--pressed); }
+  .cash-head span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cash-head .num { font-weight: 600; flex: none; }
+  .cash-head .num::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-left: 8px; border-right: 1.5px solid var(--faint); border-top: 1.5px solid var(--faint); transform: translateY(-2px) rotate(135deg); }
+  .cash-row.open .cash-head .num::after { transform: translateY(1px) rotate(-45deg); }
+  .cash-edit { padding: 4px 8px 16px; }
+  .add-row { display: flex; align-items: center; gap: 8px; width: 100%; margin-top: 8px; padding: 14px 8px; border-radius: 12px; color: var(--primary); font-weight: 600; }
+  .add-row:active { background: var(--pressed); }
+  .add-row::before { content: "+"; font-size: 20px; line-height: 1; }
+
+  /* ── 계좌 순서 ── */
+  .order-list { margin: 0 -8px 16px; }
+  .order-row { display: flex; align-items: center; gap: 12px; padding: 10px 8px; border-radius: 14px; background: var(--card); transition: background .12s; }
+  .order-row + .order-row { margin-top: 2px; }
+  .order-row.dragging { background: var(--field); box-shadow: 0 4px 16px rgba(0, 0, 0, .12); position: relative; z-index: 1; }
+  .order-pos { width: 22px; flex: none; text-align: center; font-size: 13px; color: var(--faint); }
+  .handle { flex: none; width: 44px; height: 44px; display: grid; place-items: center; color: var(--faint); border-radius: 12px; touch-action: none; cursor: grab; }
+  .handle:active { cursor: grabbing; background: var(--pressed); }
+  .handle svg { width: 20px; height: 20px; }
+
+  /* ── 기타 ── */
+  .toast { position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); background: var(--fg); color: var(--bg); padding: 12px 18px; border-radius: 14px; font-size: 14px; font-weight: 500; z-index: 20; }
+  .banner { padding: 16px 18px; margin-top: 8px; }
+  .banner .err { margin: 0 0 12px; }
+  .intro { padding: 32px 4px 20px; }
+  .intro h1 { font-size: 24px; font-weight: 700; line-height: 1.35; }
+  .intro p { color: var(--muted); margin-top: 6px; }
+  .connect-card { padding: 20px; }
+  .kv-line { display: flex; justify-content: space-between; gap: 16px; padding: 4px 0 16px; font-size: 14px; }
+  .kv-line span:first-child { color: var(--muted); flex: none; }
+  .kv-line span:last-child { word-break: break-all; text-align: right; }
 </style>
 </head>
 <body>
 <div class="wrap">
 
-  <!-- 연결 화면 -->
+  <!-- 연결 -->
   <section id="connect" class="hidden">
-    <header><h1>스냅샷 연결</h1></header>
-    <div class="card">
-      <label class="field"><span>스냅샷 주소</span>
-        <input id="cUrl" class="input" placeholder="https://snapshot-finance.example.com" autocomplete="off" autocapitalize="off"></label>
-      <label class="field"><span>API 토큰</span>
-        <input id="cToken" class="input" type="password" autocomplete="off"></label>
+    <div class="intro">
+      <h1>스냅샷 포트폴리오 연결</h1>
+      <p>스냅샷 서버 주소와 API 토큰을 넣으면 보유 종목과 예수금을 여기서 보고 기록할 수 있어요.</p>
+    </div>
+    <div class="card connect-card">
+      <label class="field"><span class="field-label">스냅샷 주소</span>
+        <span class="box"><input id="cUrl" placeholder="https://snapshot-finance.vercel.app" autocomplete="off" autocapitalize="off" spellcheck="false"></span></label>
+      <label class="field"><span class="field-label">API 토큰</span>
+        <span class="box"><input id="cToken" type="password" autocomplete="off" spellcheck="false"></span></label>
+      <p id="cErr" class="err" role="alert"></p>
       <button id="cBtn" class="btn primary">연결</button>
-      <p id="cErr" class="err hidden"></p>
     </div>
   </section>
 
   <!-- 메인 -->
   <section id="main" class="hidden">
-    <header>
-      <h1>포트폴리오</h1>
-      <div>
-        <button class="icon-btn" id="refreshBtn">새로고침</button>
-        <button class="icon-btn" id="settingsBtn">설정</button>
-      </div>
-    </header>
-    <div id="chips" class="chips hidden"></div>
-    <div id="banner" class="banner hidden"><p class="err" id="bannerMsg"></p><button class="btn" id="retryBtn">다시 시도</button></div>
+    <div class="top">
+      <div id="portfolios" class="portfolios" role="group" aria-label="포트폴리오"></div>
+      <button class="icon-btn" id="refreshBtn" aria-label="새로고침">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>
+      </button>
+      <button class="icon-btn" id="settingsBtn" aria-label="연결 설정">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg>
+      </button>
+    </div>
+    <div id="banner" class="card banner hidden" role="alert"><p class="err" id="bannerMsg"></p><button class="btn" id="retryBtn">다시 불러오기</button></div>
     <div id="content"></div>
   </section>
-
-  <div id="boot" class="loading">불러오는 중…</div>
 </div>
 
 <div id="bar" class="bar hidden">
@@ -142,48 +280,106 @@
 </div>
 
 <div id="sheetRoot"></div>
-<div id="toast" class="toast hidden"></div>
+<div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
 <script>
 (function () {
   "use strict";
 
-  const state = { portfolios: [], data: null, portfolioId: null, baseUrl: null };
+  const PALETTE = ["#20C997", "#FAB005", "#7950F2", "#15AABF", "#FD7E14", "#94D82D"];
+  const state = { portfolios: [], data: null, portfolioId: null, baseUrl: null, view: "stock" };
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-  // ───── 포맷 ─────
+  // ───── 숫자 표시 ─────
+  const group3 = (s) => s.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
   const fmtNum = (v, d) => Number(v || 0).toLocaleString("ko-KR", { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 });
   const won = (v) => fmtNum(Math.round(v)) + "원";
   const money = (v, cur) => (cur === "USD" ? "$" + fmtNum(v, 2) : won(v));
-  const signed = (v, f) => (v > 0 ? "+" : v < 0 ? "-" : "") + f(Math.abs(v));
-  const pct = (v) => (v > 0 ? "+" : "") + Number(v || 0).toFixed(2) + "%";
-  const tone = (v) => (v > 0 ? "profit" : v < 0 ? "loss" : "muted");
-  const toNumber = (s) => { const t = String(s == null ? "" : s).replace(/,/g, "").trim(); return t === "" ? null : Number(t); };
+  const sign = (v) => (v > 0 ? "+" : v < 0 ? "-" : "");
+  const signedMoney = (v, cur) => sign(v) + money(Math.abs(v), cur);
+  const pct = (v) => (Math.abs(v) < 0.005 ? "0.00%" : sign(v) + Math.abs(v).toFixed(2) + "%");
+  const tone = (v) => (v > 0 ? "profit" : v < 0 ? "loss" : "");
+  const unitOf = (cur) => (cur === "USD" ? "달러" : "원");
 
-  // ───── 저장 (선택한 포트폴리오만, 기기 로컬) ─────
+  /** 51744000 → "5,174만 4,000원" (만 원 이상만) */
+  function koreanWon(n) {
+    if (n == null || !isFinite(n) || Math.abs(n) < 10000) return "";
+    n = Math.round(Math.abs(n));
+    const eok = Math.floor(n / 1e8), man = Math.floor((n % 1e8) / 1e4), rest = n % 1e4;
+    const parts = [];
+    if (eok) parts.push(group3(String(eok)) + "억");
+    if (man) parts.push(group3(String(man)) + "만");
+    if (rest) parts.push(group3(String(rest)));
+    return parts.join(" ") + (rest ? "원" : " 원");
+  }
+
+  // ───── 숫자 입력 (입력하는 대로 천 단위 콤마, 커서 유지) ─────
+  const parseNum = (s) => {
+    const t = String(s == null ? "" : s).replace(/,/g, "").trim();
+    if (t === "" || t === ".") return null;
+    const n = Number(t);
+    return isFinite(n) ? n : null;
+  };
+  function shownValue(v, decimals) {
+    if (v == null || v === "") return "";
+    const s = decimals ? String(Number(Number(v).toFixed(decimals))) : String(Math.round(v));
+    const [i, f] = s.split(".");
+    return group3(i) + (f ? "." + f : "");
+  }
+  function bindNumber(input, decimals, onChange) {
+    input.addEventListener("input", () => {
+      const raw = input.value;
+      const caret = input.selectionStart == null ? raw.length : input.selectionStart;
+      const before = raw.slice(0, caret).replace(/[^\d.]/g, "").length;
+      let clean = raw.replace(/[^\d.]/g, "");
+      if (!decimals) clean = clean.replace(/\./g, "");
+      else {
+        const i = clean.indexOf(".");
+        if (i >= 0) clean = clean.slice(0, i + 1) + clean.slice(i + 1).replace(/\./g, "").slice(0, decimals);
+      }
+      const lead = clean.length - clean.replace(/^0+(?=\d)/, "").length;
+      clean = clean.slice(lead);
+      const [ip, fp] = clean.split(".");
+      const out = group3(ip || (fp != null ? "0" : "")) + (fp != null ? "." + fp : "");
+      input.value = out;
+      let pos = 0, seen = 0;
+      const target = Math.max(0, before - lead);
+      while (pos < out.length && seen < target) { if (/[\d.]/.test(out[pos])) seen++; pos++; }
+      try { input.setSelectionRange(pos, pos); } catch (e) {}
+      if (onChange) onChange(parseNum(out));
+    });
+  }
+  function numberField(o) {
+    return '<label class="field"><span class="field-label"><span>' + esc(o.label) + "</span>" + (o.aside || "") + "</span>" +
+      '<span class="box"><input id="' + o.id + '" class="num" inputmode="' + (o.decimals ? "decimal" : "numeric") + '" autocomplete="off" placeholder="' + esc(o.placeholder || "0") + '" value="' + esc(o.value || "") + '">' +
+      (o.extra || "") + '<span class="unit">' + esc(o.unit) + "</span></span>" +
+      '<span class="helper" id="' + o.id + 'Help"></span></label>';
+  }
+
+  // ───── 저장 (기기 로컬) ─────
   const store = {
-    get() { try { return localStorage.getItem("sf.portfolio"); } catch (e) { return null; } },
-    set(v) { try { v ? localStorage.setItem("sf.portfolio", v) : localStorage.removeItem("sf.portfolio"); } catch (e) {} },
+    get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set(k, v) { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch (e) {} },
   };
 
-  // ───── API (상대경로만) ─────
+  // ───── API (상대경로) ─────
   async function api(path, opts) {
     const o = opts || {};
     try {
       const res = await fetch(path, {
-        method: o.method || "GET",
+        method: o.body ? "POST" : "GET",
         headers: o.body ? { "Content-Type": "application/json" } : undefined,
         body: o.body ? JSON.stringify(o.body) : undefined,
       });
       const json = await res.json().catch(() => null);
       if (json && typeof json.ok === "boolean") return json;
-      return { ok: false, error: { code: "BAD_RESPONSE", message: "응답을 읽지 못했어요 (HTTP " + res.status + ")" } };
+      return { ok: false, error: { code: "BAD_RESPONSE", message: "응답을 읽지 못했어요 (HTTP " + res.status + ")." } };
     } catch (e) {
-      return { ok: false, error: { code: "NETWORK_ERROR", message: "미니앱 서버에 연결하지 못했어요." } };
+      return { ok: false, error: { code: "NETWORK_ERROR", message: "미니앱 서버에 연결하지 못했어요. 네트워크를 확인해 주세요." } };
     }
   }
-  const pid = () => (state.portfolioId || "");
+  const pid = () => state.portfolioId || "";
   const errMsg = (r) => (r && r.error && r.error.message) || "처리하지 못했어요.";
 
   // ───── 토스트 ─────
@@ -193,45 +389,111 @@
     t.textContent = msg;
     t.classList.remove("hidden");
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => t.classList.add("hidden"), 2600);
+    toastTimer = setTimeout(() => t.classList.add("hidden"), 2800);
   }
 
   // ───── 시트 ─────
-  function openSheet(title, bodyHtml, onMount) {
-    closeSheet();
-    const root = $("sheetRoot");
-    root.innerHTML =
-      '<div class="sheet-overlay" id="overlay"><div class="sheet" role="dialog" aria-modal="true">' +
-      '<div class="sheet-head"><h2>' + esc(title) + '</h2><button class="close" data-close>닫기</button></div>' +
-      bodyHtml + "</div></div>";
-    $("overlay").addEventListener("click", (e) => { if (e.target.id === "overlay" || e.target.hasAttribute("data-close")) closeSheet(); });
-    if (onMount) onMount(root.querySelector(".sheet"));
+  let lastFocus = null;
+  function openSheet(o) {
+    closeSheet(true);
+    lastFocus = document.activeElement;
+    $("sheetRoot").innerHTML =
+      '<div class="overlay" id="overlay"><section class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" tabindex="-1">' +
+      '<div class="grabber" aria-hidden="true"></div>' +
+      '<header class="sheet-head"><div class="titles"><h2 id="sheetTitle">' + esc(o.title) + "</h2>" +
+      (o.sub ? '<p class="sub" id="sheetSub">' + o.sub + "</p>" : "") + "</div>" +
+      '<button class="text-btn" data-close>닫기</button></header>' +
+      '<div class="sheet-body">' + o.html + "</div></section></div>";
+    const overlay = $("overlay");
+    overlay.addEventListener("click", (e) => { if (e.target === overlay || e.target.closest("[data-close]")) closeSheet(); });
+    document.body.classList.add("locked");
+    const sheet = overlay.querySelector(".sheet");
+    sheet.focus({ preventScroll: true });
+    if (o.onMount) o.onMount(sheet);
   }
-  function closeSheet() { $("sheetRoot").innerHTML = ""; }
-  function setBusy(btn, busy, label) { btn.disabled = busy; if (label) btn.textContent = busy ? "처리 중…" : label; }
-  function showErr(el, msg) { el.textContent = msg; el.classList.toggle("hidden", !msg); }
+  function closeSheet(silent) {
+    if (!$("sheetRoot").innerHTML) return;
+    $("sheetRoot").innerHTML = "";
+    document.body.classList.remove("locked");
+    if (!silent && lastFocus && document.contains(lastFocus)) lastFocus.focus({ preventScroll: true });
+  }
+  function busy(btn, on, label) { btn.disabled = on; btn.textContent = on ? "저장하는 중…" : label; }
+  function setErr(el, msg) { if (el) el.textContent = msg || ""; }
+
+  // ───── 데이터 가공 ─────
+  function enrich(d) {
+    const fx = Number(d.summary.usdKrw) || 0;
+    d.holdings.forEach((h) => {
+      h.priced = h.currentPrice > 0;
+      h.cost = h.quantity * h.averagePrice;
+      h.valueKRW = h.priced ? (h.currency === "USD" ? h.currentValue * fx : h.currentValue) : 0;
+    });
+  }
+  function accountOrder(d) {
+    return d.accountList && d.accountList.length ? d.accountList : d.accounts.map((n) => ({ id: null, name: n }));
+  }
+  function stocks(d) {
+    const map = new Map();
+    const order = accountOrder(d).map((a) => a.name);
+    d.holdings.forEach((h) => {
+      let g = map.get(h.stockCode);
+      if (!g) {
+        g = { stockCode: h.stockCode, name: h.name, currency: h.currency, exchange: h.exchange, currentPrice: h.currentPrice, holdings: [], quantity: 0, cost: 0, value: 0, valueKRW: 0, priced: true };
+        map.set(h.stockCode, g);
+      }
+      g.holdings.push(h);
+      g.quantity += h.quantity;
+      g.cost += h.cost;
+      g.value += h.currentValue;
+      g.valueKRW += h.valueKRW;
+      g.priced = g.priced && h.priced;
+    });
+    const list = Array.from(map.values());
+    list.forEach((g) => {
+      g.avg = g.quantity ? g.cost / g.quantity : 0;
+      g.profit = g.value - g.cost;
+      g.rate = g.priced && g.cost > 0 ? (g.profit / g.cost) * 100 : null;
+      g.holdings.sort((a, b) => order.indexOf(a.account) - order.indexOf(b.account));
+    });
+    return list.sort((a, b) => (b.priced - a.priced) || (b.valueKRW - a.valueKRW));
+  }
+  const rateOf = (h) => (h.priced && h.cost > 0 ? ((h.currentValue - h.cost) / h.cost) * 100 : null);
 
   // ───── 화면 전환 ─────
   function show(view) {
-    $("boot").classList.add("hidden");
     $("connect").classList.toggle("hidden", view !== "connect");
     $("main").classList.toggle("hidden", view !== "main");
     $("bar").classList.toggle("hidden", view !== "main");
   }
 
+  function skeleton() {
+    const line = (w, h, mt) => '<div class="sk" style="width:' + w + ";height:" + h + "px;margin-top:" + (mt || 0) + 'px"></div>';
+    let rows = "";
+    for (let i = 0; i < 5; i++) rows += '<div class="row"><div class="row-main">' + line("45%", 15) + line("30%", 12, 7) + '</div><div class="row-side">' + line("84px", 15) + line("48px", 12, 7) + "</div></div>";
+    return '<div class="card summary" aria-busy="true">' + line("48px", 13) + line("62%", 30, 8) + line("38%", 15, 8) + line("100%", 10, 20) + "</div>" +
+      '<div class="toolbar">' + line("140px", 34) + "</div>" +
+      '<div class="list" aria-hidden="true">' + rows + '</div><span class="sr">불러오는 중</span>';
+  }
+
+  let loading = false;
   async function load(opts) {
     const quiet = opts && opts.quiet;
-    if (!quiet && !state.data) $("content").innerHTML = '<div class="loading">불러오는 중…</div>';
+    if (loading) return;
+    loading = true;
+    $("refreshBtn").classList.add("spin");
+    if (!quiet || !state.data) { show("main"); $("content").innerHTML = skeleton(); }
     const q = state.portfolioId ? "?portfolio=" + encodeURIComponent(state.portfolioId) : "";
     const r = await api("api/load" + q);
+    loading = false;
+    $("refreshBtn").classList.remove("spin");
     if (!r.ok) {
-      if (r.error.code === "PORTFOLIO_FORBIDDEN" && state.portfolioId) { state.portfolioId = null; store.set(null); return load(); }
-      if (r.error.code === "UNAUTHORIZED") { show("connect"); showErr($("cErr"), "토큰이 더 이상 유효하지 않아요. 다시 연결해 주세요."); return; }
+      if (r.error.code === "PORTFOLIO_FORBIDDEN" && state.portfolioId) { state.portfolioId = null; store.set("sf.portfolio", null); return load(); }
+      if (r.error.code === "UNAUTHORIZED") { show("connect"); setErr($("cErr"), "토큰이 더 이상 맞지 않아요. 새 토큰으로 다시 연결해 주세요."); return; }
       show("main");
       $("bannerMsg").textContent = errMsg(r);
       $("banner").classList.remove("hidden");
       if (!state.data) $("content").innerHTML = "";
-      return;
+      return false;
     }
     if (!r.data.connected) { show("connect"); return; }
     $("banner").classList.add("hidden");
@@ -239,304 +501,601 @@
     state.data = r.data.portfolio;
     state.baseUrl = r.data.baseUrl;
     state.portfolioId = state.data.portfolio.isSelf ? null : state.data.portfolio.id;
+    enrich(state.data);
     show("main");
     render();
+    return true;
   }
 
-  // ───── 렌더 ─────
-  function render() {
+  // ───── 메인 렌더 ─────
+  function renderPortfolios() {
     const d = state.data;
-    const chips = $("chips");
+    const el = $("portfolios");
     if (state.portfolios.length > 1) {
-      chips.innerHTML = state.portfolios.map((p) =>
-        '<button class="chip' + (p.id === d.portfolio.id ? " on" : "") + '" data-pid="' + esc(p.isSelf ? "" : p.id) + '">' + esc(p.isSelf ? "내 포트폴리오" : p.name) + "</button>").join("");
-      chips.classList.remove("hidden");
-    } else chips.classList.add("hidden");
+      el.innerHTML = state.portfolios.map((p) =>
+        '<button class="pchip" aria-pressed="' + (p.id === d.portfolio.id) + '" data-pid="' + esc(p.isSelf ? "" : p.id) + '">' + esc(p.isSelf ? "내 포트폴리오" : p.name) + "</button>").join("");
+    } else {
+      el.innerHTML = '<h1>내 포트폴리오</h1>';
+    }
+  }
 
+  function composition(d, list) {
+    const priced = list.filter((g) => g.priced && g.valueKRW > 0);
+    const cash = Math.max(0, d.summary.cashBalance || 0);
+    const total = priced.reduce((s, g) => s + g.valueKRW, 0) + cash;
+    if (total <= 0) return { parts: [], total: 0 };
+    const top = priced.slice(0, PALETTE.length);
+    const rest = priced.slice(PALETTE.length).reduce((s, g) => s + g.valueKRW, 0);
+    const parts = top.map((g, i) => ({ name: g.name, value: g.valueKRW, color: PALETTE[i], code: g.stockCode }));
+    if (rest > 0) parts.push({ name: "그 외 " + (priced.length - PALETTE.length) + "종목", value: rest, color: "var(--other)" });
+    if (cash > 0) parts.push({ name: "예수금", value: cash, color: "var(--cash)" });
+    parts.forEach((p) => { p.pct = (p.value / total) * 100; });
+    return { parts: parts, total: total };
+  }
+  const pctShort = (v) => (v >= 10 ? Math.round(v) : v >= 1 ? v.toFixed(1) : "<1") + "%";
+
+  function render() {
+    renderPortfolios();
+    const d = state.data;
     const s = d.summary;
+    const list = stocks(d);
+    const mix = composition(d, list);
+    const colorOf = {};
+    mix.parts.forEach((p) => { if (p.code) colorOf[p.code] = p.color; });
+
     let html =
-      '<div class="card"><div class="total-label">총자산 · ' + esc(d.portfolio.isSelf ? "내 포트폴리오" : d.portfolio.name) + "</div>" +
-      '<div class="total num">' + won(s.totalAsset) + "</div>" +
-      '<div class="stats">' +
-      '<div class="stat"><div class="k">평가손익</div><div class="v num ' + tone(s.totalProfit) + '">' + signed(s.totalProfit, won) + " (" + pct(s.profitRatePct) + ")</div></div>" +
-      '<div class="stat"><div class="k">주식 평가금액</div><div class="v num">' + won(s.totalStockValue) + "</div></div>" +
-      '<div class="stat"><div class="k">투자 원금</div><div class="v num">' + won(s.totalInvested) + "</div></div>" +
-      '<button class="stat tap" id="cashBtn"><div class="k">예수금</div><div class="v num">' + won(s.cashBalance) + "</div></button>" +
-      "</div></div>";
+      '<section class="card summary">' +
+      '<p class="label">총자산</p>' +
+      '<p class="total num">' + won(s.totalAsset) + "</p>" +
+      '<p class="pl num ' + tone(s.totalProfit) + '">' + signedMoney(s.totalProfit, "KRW") + " (" + pct(s.profitRatePct) + ")</p>";
+    if (mix.parts.length) {
+      html += '<div class="mix" role="img" aria-label="자산 구성: ' + esc(mix.parts.map((p) => p.name + " " + pctShort(p.pct)).join(", ")) + '">' +
+        mix.parts.map((p) => '<span style="flex-grow:' + p.value + ";background:" + p.color + '"></span>').join("") + "</div>" +
+        '<ul class="legend" aria-hidden="true">' + mix.parts.map((p) => '<li><i style="background:' + p.color + '"></i><em>' + esc(p.name) + "</em><b class=\"num\">" + pctShort(p.pct) + "</b></li>").join("") + "</ul>";
+    }
+    html +=
+      '<div class="split">' +
+      '<div><p class="label">투자원금</p><p class="v num">' + won(s.totalInvested) + "</p></div>" +
+      '<div><p class="label">주식 평가</p><p class="v num">' + won(s.totalStockValue) + "</p></div>" +
+      '<button class="split-btn" id="cashBtn" aria-label="예수금 ' + won(s.cashBalance) + ', 수정하기"><p class="label">예수금</p><p class="v num">' + won(s.cashBalance) + "</p></button>" +
+      "</div></section>";
+
+    const byAccount = state.view === "account";
+    html += '<div class="toolbar"><div class="seg" role="tablist" aria-label="보기">' +
+      '<button role="tab" data-view="stock" aria-selected="' + !byAccount + '">종목별</button>' +
+      '<button role="tab" data-view="account" aria-selected="' + byAccount + '">계좌별</button></div>' +
+      (byAccount
+        ? (d.accountList && d.accountList.length > 1 ? '<button class="text-btn" id="orderBtn">순서 편집</button>' : "")
+        : (list.some((g) => g.currency === "USD") ? '<span class="fx num">환율 ' + fmtNum(s.usdKrw, 2) + "원</span>" : "")) +
+      "</div>";
 
     if (!d.holdings.length) {
-      html += '<div class="list"><div class="empty">보유 종목이 없어요. 아래 추가 버튼으로 넣어 보세요.</div></div>';
+      html += '<div class="list"><div class="empty"><p>아직 보유 종목이 없어요.</p><button class="btn primary" id="emptyAdd">종목 추가</button></div></div>';
+    } else if (!byAccount) {
+      html += '<div class="list">' + list.map((g) => stockRow(g, colorOf[g.stockCode])).join("") + "</div>";
     } else {
-      const groups = {};
-      d.holdings.forEach((h) => { (groups[h.account || "계좌 없음"] = groups[h.account || "계좌 없음"] || []).push(h); });
-      Object.keys(groups).forEach((acc) => {
-        html += '<div class="group-title">' + esc(acc) + '</div><div class="list">';
-        groups[acc].forEach((h) => {
-          html +=
-            '<button class="row" data-hid="' + esc(h.holdingId) + '">' +
-            '<div class="left"><div class="name">' + esc(h.name) + '</div><div class="sub num">' + fmtNum(h.quantity) + "주 · 평단 " + money(h.averagePrice, h.currency) + "</div></div>" +
-            (h.currentPrice > 0
-              ? '<div class="right"><div class="num">' + money(h.currentValue, h.currency) + '</div><div class="sub num ' + tone(h.profit) + '">' + pct(h.profitRatePct) + "</div></div></button>"
-              : '<div class="right"><div class="muted">시세 없음</div></div></button>');
-        });
-        html += "</div>";
+      const groups = new Map();
+      accountOrder(d).forEach((a) => groups.set(a.name, []));
+      d.holdings.forEach((h) => { if (!groups.has(h.account)) groups.set(h.account, []); groups.get(h.account).push(h); });
+      groups.forEach((hs, name) => {
+        if (!hs.length) return;
+        hs.sort((a, b) => (b.priced - a.priced) || (b.valueKRW - a.valueKRW));
+        const sum = hs.reduce((t, h) => t + h.valueKRW, 0);
+        html += '<section class="group"><header class="group-head"><h3>' + esc(name) + '</h3><span class="num">' + won(sum) + "</span></header>" +
+          '<div class="list">' + hs.map(holdingRow).join("") + "</div></section>";
       });
     }
     $("content").innerHTML = html;
   }
 
-  const findHolding = (id) => state.data.holdings.find((h) => h.holdingId === id);
+  function rowSide(priced, valueKRW, rate) {
+    if (!priced) return '<span class="row-side"><span class="row-value muted">시세 없음</span></span>';
+    return '<span class="row-side"><span class="row-value num">' + won(valueKRW) + '</span><span class="row-rate num ' + tone(rate) + '">' + (rate == null ? "-" : pct(rate)) + "</span></span>";
+  }
+  function stockRow(g, color) {
+    const sub = fmtNum(g.quantity) + "주 · 평단 " + money(g.avg, g.currency) + (g.holdings.length > 1 ? " · 계좌 " + g.holdings.length + "곳" : "");
+    return '<button class="row" data-stock="' + esc(g.stockCode) + '">' +
+      '<span class="dot" style="background:' + (color || "var(--other)") + '" aria-hidden="true"></span>' +
+      '<span class="row-main"><span class="row-name">' + esc(g.name) + '</span><span class="row-sub num">' + sub + "</span></span>" +
+      rowSide(g.priced, g.valueKRW, g.rate) + "</button>";
+  }
+  function holdingRow(h) {
+    return '<button class="row" data-stock="' + esc(h.stockCode) + '" data-hid="' + esc(h.holdingId) + '">' +
+      '<span class="row-main"><span class="row-name">' + esc(h.name) + '</span><span class="row-sub num">' + fmtNum(h.quantity) + "주 · 평단 " + money(h.averagePrice, h.currency) + "</span></span>" +
+      rowSide(h.priced, h.valueKRW, rateOf(h)) + "</button>";
+  }
 
-  // ───── 보유 상세 / 정정 / 삭제 ─────
-  function holdingSheet(h) {
-    const usd = h.currency === "USD";
-    const body =
-      '<div class="kv"><span class="k">계좌</span><span>' + esc(h.account) + "</span></div>" +
-      '<div class="kv"><span class="k">종목코드</span><span>' + esc(h.stockCode) + " · " + esc(h.exchange) + "</span></div>" +
-      (h.currentPrice > 0
-        ? '<div class="kv"><span class="k">현재가</span><span class="num">' + money(h.currentPrice, h.currency) + "</span></div>" +
-          '<div class="kv"><span class="k">평가손익</span><span class="num ' + tone(h.profit) + '">' + signed(h.profit, (v) => money(v, h.currency)) + " (" + pct(h.profitRatePct) + ")</span></div>"
-        : '<div class="kv"><span class="k">현재가</span><span class="muted">시세 없음</span></div>') +
-      '<div class="btn-row"><button class="btn primary" id="hAdd">추가</button><button class="btn" id="hReduce">줄이기</button></div>' +
-      '<div class="divider"></div>' +
-      '<label class="field"><span>수량</span><input id="hQty" class="input num" inputmode="numeric" value="' + h.quantity + '"></label>' +
-      '<label class="field"><span>평단가' + (usd ? " (달러)" : " (원)") + '</span><input id="hAvg" class="input num" inputmode="decimal" value="' + h.averagePrice + '"></label>' +
-      (usd ? '<label class="field"><span>매입 환율 (원/달러)</span><input id="hRate" class="input num" inputmode="decimal" value="' + (h.purchaseRate || "") + '"></label>' : "") +
-      '<button class="btn primary" id="hSave">정정 저장</button>' +
-      '<button class="btn" id="hDel" style="margin-top:10px;color:var(--danger)">삭제</button>' +
-      '<div id="hConfirm" class="confirm hidden"><div>' + esc(h.name) + " 보유를 삭제할까요?</div>" +
-      '<div class="btn-row"><button class="btn" id="hNo">취소</button><button class="btn danger" id="hYes">삭제</button></div></div>' +
-      '<p id="hErr" class="err hidden"></p>';
+  // ───── 종목 상세 (계좌별 보유 + 추가·줄이기·정정·삭제) ─────
+  function stockSheet(code, focusHid) {
+    const g = stocks(state.data).find((x) => x.stockCode === code);
+    if (!g) return closeSheet();
+    const sub = esc(g.stockCode) + " · " + esc(g.exchange || "") + (g.currentPrice > 0 ? " · 현재가 " + money(g.currentPrice, g.currency) : " · 시세 없음");
+    let html = "";
+    if (g.priced) {
+      html += '<div class="stats">' +
+        '<div><p class="label">평가금액</p><p class="v num">' + won(g.valueKRW) + "</p></div>" +
+        '<div><p class="label">평가손익</p><p class="v num ' + tone(g.profit) + '">' + signedMoney(g.profit, g.currency) + "</p>" +
+        '<p class="r num ' + tone(g.profit) + '">' + pct(g.rate) + "</p></div></div>";
+    }
+    if (g.holdings.length > 1) html += '<p class="section-label">계좌 ' + g.holdings.length + "곳에 나눠 보유 중</p>";
+    html += g.holdings.map((h) => {
+      const meta = "평단 " + money(h.averagePrice, h.currency) +
+        (h.currency === "USD" && h.purchaseRate ? " · 매입 환율 " + fmtNum(h.purchaseRate, 2) + "원" : "") +
+        (h.priced ? " · " + "<span class=\"" + tone(h.profit) + "\">" + pct(rateOf(h)) + "</span>" : "");
+      return '<article class="hcard" data-hid="' + esc(h.holdingId) + '">' +
+        '<div class="hcard-head"><b>' + esc(h.account) + '</b><span class="num">' + fmtNum(h.quantity) + "주</span></div>" +
+        '<p class="hcard-meta num">' + meta + "</p>" +
+        '<div class="actions"><button data-act="BUY">추가</button><button data-act="SELL">줄이기</button><button data-act="edit">정정</button><button data-act="del" class="del">삭제</button></div>' +
+        '<div class="slot"></div></article>';
+    }).join("");
 
-    openSheet(h.name, body, () => {
-      $("hAdd").onclick = () => tradeSheet("BUY", h);
-      $("hReduce").onclick = () => tradeSheet("SELL", h);
-      $("hSave").onclick = async () => {
-        const patch = {};
-        const q = toNumber($("hQty").value), a = toNumber($("hAvg").value), r = usd ? toNumber($("hRate").value) : null;
-        if (q !== h.quantity) patch.quantity = q;
-        if (a !== h.averagePrice) patch.averagePrice = a;
-        if (usd && r !== null && r !== h.purchaseRate) patch.purchaseRate = r;
-        if (!Object.keys(patch).length) return showErr($("hErr"), "바뀐 값이 없어요.");
-        setBusy($("hSave"), true, "정정 저장");
-        const res = await api("api/set_holding", { method: "POST", body: Object.assign({ holdingId: h.holdingId, portfolio: pid() }, patch) });
-        setBusy($("hSave"), false, "정정 저장");
-        if (!res.ok) return showErr($("hErr"), errMsg(res));
-        closeSheet();
-        toast(h.name + " 정정 완료 · " + fmtNum(res.data.after.quantity) + "주, 평단 " + money(res.data.after.averagePrice, h.currency));
-        load({ quiet: true });
-      };
-      $("hDel").onclick = () => { $("hConfirm").classList.remove("hidden"); $("hDel").classList.add("hidden"); };
-      $("hNo").onclick = () => { $("hConfirm").classList.add("hidden"); $("hDel").classList.remove("hidden"); };
-      $("hYes").onclick = async () => {
-        setBusy($("hYes"), true, "삭제");
-        const res = await api("api/delete_holding", { method: "POST", body: { holdingId: h.holdingId, portfolio: pid() } });
-        setBusy($("hYes"), false, "삭제");
-        if (!res.ok) return showErr($("hErr"), errMsg(res));
-        closeSheet();
-        toast(h.name + " 삭제 완료");
-        load({ quiet: true });
-      };
+    openSheet({
+      title: g.name, sub: sub, html: html,
+      onMount(sheet) {
+        sheet.querySelectorAll(".hcard").forEach((card) => {
+          const h = state.data.holdings.find((x) => x.holdingId === card.dataset.hid);
+          const slot = card.querySelector(".slot");
+          card.querySelector(".actions").addEventListener("click", (e) => {
+            const act = e.target.closest("[data-act]");
+            if (!act) return;
+            const a = act.dataset.act;
+            if (a === "BUY" || a === "SELL") return tradeSheet(a, { stockCode: h.stockCode, name: h.name, currency: h.currency, exchange: h.exchange, account: h.account });
+            sheet.querySelectorAll(".slot").forEach((s) => { if (s !== slot) s.innerHTML = ""; });
+            if (a === "edit") editForm(h, slot);
+            else deleteConfirm(h, slot);
+          });
+        });
+        if (focusHid) {
+          const card = sheet.querySelector('.hcard[data-hid="' + CSS.escape(focusHid) + '"]');
+          if (card && g.holdings.length > 1) card.scrollIntoView({ block: "nearest" });
+        }
+      },
     });
   }
 
-  // ───── 추가(BUY) / 줄이기(SELL) ─────
-  function tradeSheet(type, preset) {
-    const buy = type === "BUY";
-    const pick = { stock: null, account: preset ? preset.account : null };
-    if (preset) pick.stock = { stockCode: preset.stockCode, name: preset.name, currency: preset.currency, exchange: preset.exchange };
+  function editForm(h, slot) {
+    const usd = h.currency === "USD";
+    const init = { qty: shownValue(h.quantity, 0), avg: shownValue(h.averagePrice, 2), rate: usd ? shownValue(h.purchaseRate, 2) : "" };
+    slot.innerHTML =
+      numberField({ id: "eQty", label: "수량", unit: "주", value: init.qty }) +
+      numberField({ id: "eAvg", label: "평단가", unit: unitOf(h.currency), value: init.avg, decimals: 2 }) +
+      (usd ? numberField({ id: "eRate", label: "매입 환율", unit: "원", value: init.rate, decimals: 2 }) : "") +
+      '<p class="err" id="eErr" role="alert"></p>' +
+      '<div class="btn-pair"><button class="btn" id="eCancel">취소</button><button class="btn primary" id="eSave">정정 저장</button></div>';
+    bindNumber($("eQty"), 0);
+    bindNumber($("eAvg"), 2, (v) => { $("eAvgHelp").textContent = usd ? "" : koreanWon(v); });
+    if (usd) bindNumber($("eRate"), 2);
+    $("eQty").focus();
+    $("eCancel").onclick = () => { slot.innerHTML = ""; };
+    $("eSave").onclick = async () => {
+      const patch = {};
+      if ($("eQty").value !== init.qty) patch.quantity = parseNum($("eQty").value);
+      if ($("eAvg").value !== init.avg) patch.averagePrice = parseNum($("eAvg").value);
+      if (usd && $("eRate").value !== init.rate) patch.purchaseRate = parseNum($("eRate").value);
+      if (!Object.keys(patch).length) return setErr($("eErr"), "바뀐 값이 없어요.");
+      if (Object.values(patch).some((v) => v == null || v <= 0)) return setErr($("eErr"), "0보다 큰 값을 넣어 주세요. 전부 지우려면 삭제를 눌러 주세요.");
+      setErr($("eErr"), "");
+      busy($("eSave"), true, "정정 저장");
+      const res = await api("api/set_holding", { body: Object.assign({ holdingId: h.holdingId, portfolio: pid() }, patch) });
+      if (!res.ok) { busy($("eSave"), false, "정정 저장"); return setErr($("eErr"), errMsg(res)); }
+      closeSheet();
+      toast(h.name + " 정정했어요 · " + fmtNum(res.data.after.quantity) + "주, 평단 " + money(res.data.after.averagePrice, h.currency));
+      load({ quiet: true });
+    };
+  }
 
-    const body =
-      '<div id="tStockArea"></div>' +
-      '<div id="tAccArea"></div>' +
-      '<label class="field"><span>수량 (주)</span><input id="tQty" class="input num" inputmode="numeric" placeholder="0"></label>' +
-      (buy ? '<label class="field"><span id="tPriceLabel">1주 가격</span><input id="tPrice" class="input num" inputmode="decimal" placeholder="0"></label>' +
-             '<div id="tRateWrap" class="hidden"><label class="field"><span>적용 환율 (원/달러)</span><input id="tRate" class="input num" inputmode="decimal" placeholder="비우면 현재 환율"></label></div>' +
-             '<p class="hint">이미 있는 종목이면 평단가를 합산해요.</p>' : "") +
-      '<button class="btn primary" id="tSubmit">' + (buy ? "추가" : "줄이기") + "</button>" +
-      '<p id="tErr" class="err hidden"></p>';
+  function deleteConfirm(h, slot) {
+    slot.innerHTML =
+      '<p class="confirm-text">' + esc(h.account) + "의 " + esc(h.name) + " " + fmtNum(h.quantity) + "주를 목록에서 삭제할까요?</p>" +
+      '<p class="err" id="dErr" role="alert"></p>' +
+      '<div class="btn-pair"><button class="btn" id="dCancel">취소</button><button class="btn danger" id="dYes">삭제</button></div>';
+    $("dCancel").onclick = () => { slot.innerHTML = ""; };
+    $("dYes").onclick = async () => {
+      busy($("dYes"), true, "삭제");
+      const res = await api("api/delete_holding", { body: { holdingId: h.holdingId, portfolio: pid() } });
+      if (!res.ok) { busy($("dYes"), false, "삭제"); return setErr($("dErr"), errMsg(res)); }
+      closeSheet();
+      toast(h.name + " 삭제했어요");
+      load({ quiet: true });
+    };
+  }
 
-    openSheet(buy ? "종목 추가" : "수량 줄이기", body, () => {
-      const submitLabel = buy ? "추가" : "줄이기";
+  // ───── 추가 / 줄이기 ─────
+  function tradeSheet(mode, preset) {
+    const t = {
+      mode: mode,
+      stock: preset ? { stockCode: preset.stockCode, name: preset.name, currency: preset.currency, exchange: preset.exchange } : null,
+      account: preset ? preset.account : null,
+      qty: null, price: null, rate: null,
+    };
+    const held = (code, acc) => state.data.holdings.find((h) => h.stockCode === code && h.account === acc);
+    const holdersOf = (code) => state.data.holdings.filter((h) => h.stockCode === code);
 
-      function renderStock() {
-        const area = $("tStockArea");
-        if (pick.stock) {
-          area.innerHTML = '<div class="selected"><div><div><b>' + esc(pick.stock.name) + '</b></div><div class="muted" style="font-size:12px">' + esc(pick.stock.stockCode) + " · " + esc(pick.stock.exchange || "") + "</div></div>" +
-            '<button class="close" id="tChange">변경</button></div>';
-          $("tChange").onclick = () => { pick.stock = null; pick.account = null; renderStock(); renderAccounts(); };
-        } else if (buy) {
-          area.innerHTML = '<label class="field"><span>종목 검색</span><input id="tQ" class="input" placeholder="종목명 또는 티커 (예: 삼성전자, NVDA)" autocomplete="off"></label><div id="tResults"></div>';
-          let timer = null, seq = 0;
-          $("tQ").addEventListener("input", (e) => {
-            clearTimeout(timer);
-            const q = e.target.value.trim();
-            if (!q) { $("tResults").innerHTML = ""; return; }
-            timer = setTimeout(async () => {
-              const my = ++seq;
-              const r = await api("api/search_stock?q=" + encodeURIComponent(q));
-              if (my !== seq || !$("tResults")) return;
-              if (!r.ok) { $("tResults").innerHTML = '<p class="err">' + esc(errMsg(r)) + "</p>"; return; }
-              const list = r.data.stocks;
-              $("tResults").innerHTML = list.length ? list.map((s, i) =>
-                '<button class="pick" data-i="' + i + '"><div>' + esc(s.name) + '</div><div class="sub">' + esc(s.stockCode) + " · " + esc(s.exchange) + " · " + esc(s.currency) + "</div></button>").join("")
-                : '<p class="muted" style="font-size:13px">검색 결과가 없어요.</p>';
-              $("tResults").querySelectorAll(".pick").forEach((b) => b.onclick = () => { pick.stock = list[Number(b.dataset.i)]; renderStock(); renderAccounts(); });
-            }, 300);
-          });
-        } else {
-          const held = state.data.holdings;
-          area.innerHTML = '<div class="field"><span class="muted" style="font-size:13px">종목 선택</span></div>' + (held.length ? held.map((h, i) =>
-            '<button class="pick" data-i="' + i + '"><div>' + esc(h.name) + '</div><div class="sub">' + esc(h.account) + " · " + fmtNum(h.quantity) + "주</div></button>").join("")
-            : '<p class="muted">보유 종목이 없어요.</p>');
-          area.querySelectorAll(".pick").forEach((b) => b.onclick = () => {
-            const h = held[Number(b.dataset.i)];
-            pick.stock = { stockCode: h.stockCode, name: h.name, currency: h.currency, exchange: h.exchange };
-            pick.account = h.account;
-            renderStock(); renderAccounts();
-          });
-        }
-        if (buy) {
-          const usd = pick.stock && pick.stock.currency === "USD";
-          $("tRateWrap").classList.toggle("hidden", !usd);
-          $("tPriceLabel").textContent = "1주 가격" + (pick.stock ? (usd ? " (달러)" : " (원)") : "");
-        }
-      }
+    openSheet({
+      title: mode === "BUY" ? "종목 추가" : "수량 줄이기",
+      html:
+        '<div class="seg seg-full" role="tablist" aria-label="기록 종류">' +
+        '<button role="tab" data-mode="BUY">추가</button><button role="tab" data-mode="SELL">줄이기</button></div>' +
+        '<div id="tStock"></div><div id="tAcc"></div><div id="tFields"></div>' +
+        '<div id="tPreview"></div><p class="err" id="tErr" role="alert"></p>' +
+        '<button class="btn primary" id="tSubmit" disabled>추가</button>',
+      onMount(sheet) {
+        sheet.querySelector(".seg-full").addEventListener("click", (e) => {
+          const b = e.target.closest("[data-mode]");
+          if (!b || b.dataset.mode === t.mode) return;
+          t.mode = b.dataset.mode;
+          if (t.mode === "SELL" && t.stock && !holdersOf(t.stock.stockCode).length) { t.stock = null; t.account = null; }
+          renderAll();
+        });
+        $("tSubmit").onclick = submit;
+        renderAll();
+      },
+    });
 
-      function renderAccounts() {
-        const area = $("tAccArea");
-        if (!pick.stock) { area.innerHTML = ""; return; }
-        let options;
-        if (buy) options = state.data.accounts.map((a) => ({ value: a, label: a }));
-        else options = state.data.holdings.filter((h) => h.stockCode === pick.stock.stockCode).map((h) => ({ value: h.account, label: h.account + " (" + fmtNum(h.quantity) + "주)" }));
-        if (!options.length) { area.innerHTML = '<p class="err">' + (buy ? "등록된 계좌가 없어요. 스냅샷 앱에서 계좌를 먼저 만들어 주세요." : "이 종목을 가진 계좌가 없어요.") + "</p>"; return; }
-        if (!pick.account || !options.some((o) => o.value === pick.account)) pick.account = options.length === 1 ? options[0].value : null;
-        area.innerHTML = '<label class="field"><span>계좌</span><select id="tAcc" class="input">' +
-          (pick.account ? "" : '<option value="">계좌 선택</option>') +
-          options.map((o) => '<option value="' + esc(o.value) + '"' + (o.value === pick.account ? " selected" : "") + ">" + esc(o.label) + "</option>").join("") +
-          "</select></label>";
-        $("tAcc").onchange = (e) => { pick.account = e.target.value || null; };
-      }
-
+    function renderAll() {
+      const buy = t.mode === "BUY";
+      $("sheetTitle").textContent = buy ? "종목 추가" : "수량 줄이기";
+      document.querySelectorAll("#overlay [data-mode]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.mode === t.mode)));
       renderStock();
       renderAccounts();
+      renderFields();
+      update();
+    }
 
-      $("tSubmit").onclick = async () => {
-        if (!pick.stock) return showErr($("tErr"), "종목을 선택해 주세요.");
-        if (!pick.account) return showErr($("tErr"), "계좌를 선택해 주세요.");
-        const qty = toNumber($("tQty").value);
-        if (!qty) return showErr($("tErr"), "수량을 넣어 주세요.");
-        const payload = { stockCode: pick.stock.stockCode, quantity: qty, accountName: pick.account, portfolio: pid() };
-        if (buy) {
-          payload.price = toNumber($("tPrice").value);
-          if (!payload.price) return showErr($("tErr"), "1주 가격을 넣어 주세요.");
-          const rate = pick.stock.currency === "USD" ? toNumber($("tRate").value) : null;
-          if (rate) payload.exchangeRate = rate;
+    function renderStock() {
+      const area = $("tStock");
+      const buy = t.mode === "BUY";
+      if (t.stock) {
+        area.innerHTML = '<div class="selected"><span class="row-main"><span class="row-name">' + esc(t.stock.name) + '</span><span class="row-sub">' + esc(t.stock.stockCode) + " · " + esc(t.stock.exchange || "") + "</span></span>" +
+          '<button class="text-btn" id="tChange">다른 종목</button></div>';
+        $("tChange").onclick = () => { t.stock = null; t.account = null; renderAll(); const q = $("tQ"); if (q) q.focus(); };
+        return;
+      }
+      if (buy) {
+        area.innerHTML = '<label class="field"><span class="field-label">종목</span><span class="box"><input id="tQ" placeholder="종목명 또는 티커 (삼성전자, NVDA)" autocomplete="off" spellcheck="false"></span></label><div id="tResults" class="picks"></div>';
+        let timer = null, seq = 0;
+        $("tQ").addEventListener("input", (e) => {
+          clearTimeout(timer);
+          const q = e.target.value.trim();
+          if (!q) { $("tResults").innerHTML = ""; return; }
+          timer = setTimeout(async () => {
+            const my = ++seq;
+            $("tResults").innerHTML = '<p class="helper" style="padding:8px">찾는 중…</p>';
+            const r = await api("api/search_stock?q=" + encodeURIComponent(q));
+            if (my !== seq || !$("tResults")) return;
+            if (!r.ok) { $("tResults").innerHTML = '<p class="err" style="padding:8px">' + esc(errMsg(r)) + "</p>"; return; }
+            const found = r.data.stocks;
+            $("tResults").innerHTML = found.length ? found.map((s, i) => {
+              const n = holdersOf(s.stockCode).reduce((a, h) => a + h.quantity, 0);
+              return '<button class="pick" data-i="' + i + '"><span class="row-main"><span class="row-name">' + esc(s.name) + '</span><span class="row-sub">' + esc(s.stockCode) + " · " + esc(s.exchange) + "</span></span>" +
+                (n ? '<span class="pick-badge num">보유 ' + fmtNum(n) + "주</span>" : "") + "</button>";
+            }).join("") : '<p class="helper" style="padding:8px">"' + esc(q) + '"에 맞는 종목이 없어요. 티커나 정확한 종목명으로 찾아 보세요.</p>';
+            $("tResults").querySelectorAll(".pick").forEach((b) => b.onclick = () => {
+              const s = found[Number(b.dataset.i)];
+              t.stock = { stockCode: s.stockCode, name: s.name, currency: s.currency, exchange: s.exchange };
+              renderAll();
+            });
+          }, 250);
+        });
+        setTimeout(() => { const q = $("tQ"); if (q) q.focus(); }, 60);
+      } else {
+        const list = stocks(state.data);
+        area.innerHTML = '<p class="section-label">어떤 종목을 줄일까요?</p>' + (list.length
+          ? '<div class="picks">' + list.map((g, i) => '<button class="pick" data-i="' + i + '"><span class="row-main"><span class="row-name">' + esc(g.name) + '</span><span class="row-sub num">' + fmtNum(g.quantity) + "주" + (g.holdings.length > 1 ? " · 계좌 " + g.holdings.length + "곳" : " · " + esc(g.holdings[0].account)) + "</span></span></button>").join("") + "</div>"
+          : '<p class="helper">줄일 보유 종목이 없어요.</p>');
+        area.querySelectorAll(".pick").forEach((b) => b.onclick = () => {
+          const g = list[Number(b.dataset.i)];
+          t.stock = { stockCode: g.stockCode, name: g.name, currency: g.currency, exchange: g.exchange };
+          renderAll();
+        });
+      }
+    }
+
+    function renderAccounts() {
+      const area = $("tAcc");
+      if (!t.stock) { area.innerHTML = ""; return; }
+      const buy = t.mode === "BUY";
+      const holders = holdersOf(t.stock.stockCode);
+      const opts = buy
+        ? accountOrder(state.data).map((a) => ({ name: a.name, h: held(t.stock.stockCode, a.name) }))
+        : holders.map((h) => ({ name: h.account, h: h }));
+      if (!opts.length) { area.innerHTML = '<p class="err">' + (buy ? "계좌가 없어요. 스냅샷 웹앱에서 계좌를 먼저 만들어 주세요." : "이 종목을 가진 계좌가 없어요.") + "</p>"; return; }
+      if (!opts.some((o) => o.name === t.account)) {
+        t.account = opts.length === 1 ? opts[0].name : (buy && holders.length === 1 ? holders[0].account : null);
+      }
+      area.innerHTML = '<div class="block"><p class="section-label">계좌</p><div class="chips">' + opts.map((o) =>
+        '<button class="chip" aria-pressed="' + (o.name === t.account) + '" data-acc="' + esc(o.name) + '">' + esc(o.name) + (o.h ? "<small class=\"num\">" + fmtNum(o.h.quantity) + "주</small>" : "") + "</button>").join("") + "</div></div>";
+      area.querySelectorAll("[data-acc]").forEach((b) => b.onclick = () => {
+        t.account = b.dataset.acc;
+        area.querySelectorAll("[data-acc]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+        renderFields();
+        update();
+      });
+    }
+
+    function renderFields() {
+      const area = $("tFields");
+      if (!t.stock) { area.innerHTML = ""; return; }
+      const buy = t.mode === "BUY";
+      const cur = t.stock.currency;
+      const h = t.account ? held(t.stock.stockCode, t.account) : null;
+      area.innerHTML =
+        numberField({ id: "tQty", label: buy ? "추가할 수량" : "줄일 수량", unit: "주", value: shownValue(t.qty, 0),
+          extra: !buy && h ? '<button class="chip-btn" type="button" id="tAll">전부</button>' : "" }) +
+        (buy ? numberField({ id: "tPrice", label: "1주 가격", unit: unitOf(cur), value: shownValue(t.price, cur === "USD" ? 2 : 0), decimals: cur === "USD" ? 2 : 0 }) : "") +
+        (buy && cur === "USD" ? numberField({ id: "tRate", label: "적용 환율", unit: "원", value: shownValue(t.rate, 2), decimals: 2,
+          placeholder: "현재 " + fmtNum(state.data.summary.usdKrw, 2), aside: '<span class="num">비우면 현재 환율</span>' }) : "");
+      bindNumber($("tQty"), 0, (v) => { t.qty = v; update(); });
+      if (buy) bindNumber($("tPrice"), cur === "USD" ? 2 : 0, (v) => { t.price = v; update(); });
+      if ($("tRate")) bindNumber($("tRate"), 2, (v) => { t.rate = v; update(); });
+      if ($("tAll")) $("tAll").onclick = () => { t.qty = h.quantity; $("tQty").value = shownValue(h.quantity, 0); update(); };
+    }
+
+    function update() {
+      const buy = t.mode === "BUY";
+      const btn = $("tSubmit");
+      const pv = $("tPreview");
+      setErr($("tErr"), "");
+      const label = (t.qty ? fmtNum(t.qty) + "주 " : "") + (buy ? "추가" : "줄이기");
+      btn.textContent = label;
+      btn.dataset.label = label;
+      if (!t.stock || !t.account) { pv.innerHTML = ""; btn.disabled = true; return; }
+      const cur = t.stock.currency;
+      const h = held(t.stock.stockCode, t.account);
+      const kv = (k, v) => '<div class="kv"><span>' + k + '</span><span class="num">' + v + "</span></div>";
+      if (buy) {
+        const ready = t.qty > 0 && t.price > 0;
+        btn.disabled = !ready;
+        if (!ready) { pv.innerHTML = ""; return; }
+        let rows = kv("이번 금액", money(t.qty * t.price, cur) + (cur === "USD" ? " (약 " + won(t.qty * t.price * (t.rate || state.data.summary.usdKrw)) + ")" : ""));
+        if (h) {
+          const nq = h.quantity + t.qty;
+          const na = (h.quantity * h.averagePrice + t.qty * t.price) / nq;
+          rows += kv("보유 수량", fmtNum(h.quantity) + "주 → " + fmtNum(nq) + "주") + kv("평단가", money(h.averagePrice, cur) + " → " + money(na, cur));
+        } else rows += '<p class="note">' + esc(t.account) + "에 새로 추가돼요.</p>";
+        pv.innerHTML = '<div class="preview">' + rows + "</div>";
+      } else {
+        if (!h) { pv.innerHTML = ""; btn.disabled = true; return; }
+        if (!(t.qty > 0)) { pv.innerHTML = ""; btn.disabled = true; return; }
+        if (t.qty > h.quantity) {
+          btn.disabled = true;
+          pv.innerHTML = '<div class="preview warn">보유한 ' + fmtNum(h.quantity) + "주보다 많이 줄일 수 없어요.</div>";
+          return;
         }
-        showErr($("tErr"), "");
-        setBusy($("tSubmit"), true, submitLabel);
-        const res = await api(buy ? "api/record_buy" : "api/record_sell", { method: "POST", body: payload });
-        setBusy($("tSubmit"), false, submitLabel);
-        if (!res.ok) return showErr($("tErr"), errMsg(res));
-        closeSheet();
-        const r = res.data;
-        if (buy) toast(pick.stock.name + " " + fmtNum(qty) + "주 추가 · 보유 " + fmtNum(r.holding.quantity) + "주, 평단 " + money(r.holding.averagePrice, r.currency));
-        else toast(pick.stock.name + " " + fmtNum(qty) + "주 줄임 · " + (r.closed ? "보유 목록에서 빠졌어요" : "남은 수량 " + fmtNum(r.holding.quantity) + "주"));
-        load({ quiet: true });
-      };
-    });
+        btn.disabled = false;
+        const left = h.quantity - t.qty;
+        pv.innerHTML = '<div class="preview">' + kv("보유 수량", fmtNum(h.quantity) + "주 → " + fmtNum(left) + "주") +
+          (left === 0 ? '<p class="note">전부 줄이면 보유 목록에서 빠져요.</p>' : kv("평단가", money(h.averagePrice, cur) + " (그대로)")) + "</div>";
+      }
+    }
+
+    async function submit() {
+      const buy = t.mode === "BUY";
+      const btn = $("tSubmit");
+      const payload = { stockCode: t.stock.stockCode, quantity: t.qty, accountName: t.account, portfolio: pid() };
+      if (buy) {
+        payload.price = t.price;
+        if (t.stock.currency === "USD" && t.rate > 0) payload.exchangeRate = t.rate;
+      }
+      const label = btn.dataset.label;
+      busy(btn, true, label);
+      const res = await api(buy ? "api/record_buy" : "api/record_sell", { body: payload });
+      if (!res.ok) { busy(btn, false, label); return setErr($("tErr"), errMsg(res)); }
+      closeSheet();
+      const r = res.data;
+      if (buy) toast(t.stock.name + " " + fmtNum(t.qty) + "주 추가했어요 · 보유 " + fmtNum(r.holding.quantity) + "주, 평단 " + money(r.holding.averagePrice, r.currency));
+      else toast(t.stock.name + " " + fmtNum(t.qty) + "주 줄였어요 · " + (r.closed ? "보유 목록에서 빠졌어요" : "남은 수량 " + fmtNum(r.holding.quantity) + "주"));
+      load({ quiet: true });
+    }
   }
 
   // ───── 예수금 ─────
   function cashSheet() {
-    const list = state.data.cashAccounts;
-    const body =
-      (list.length ? list.map((c, i) =>
-        '<label class="field"><span>' + esc(c.label) + '</span><div class="inline"><input class="input num" inputmode="numeric" data-ci="' + i + '" value="' + c.amount + '"><button class="btn" data-save="' + i + '">저장</button></div></label>').join("")
-        : '<p class="muted" style="font-size:14px">등록된 예수금이 없어요.</p>') +
-      '<div class="divider"></div>' +
-      '<label class="field"><span>새 예수금 이름</span><input id="nLabel" class="input" placeholder="예: 토스증권"></label>' +
-      '<label class="field"><span>금액 (원)</span><input id="nAmount" class="input num" inputmode="numeric" placeholder="0"></label>' +
-      '<p class="hint">새 이름은 같은 이름의 계좌로도 만들어져요.</p>' +
-      '<button class="btn primary" id="nSave">추가</button>' +
-      '<p id="cashErr" class="err hidden"></p>';
+    // 계좌 순서(계좌 순서 편집과 같은 순서)대로, 계좌와 이름이 다른 예수금은 뒤로
+    const order = accountOrder(state.data).map((a) => a.name);
+    const rank = (c) => { const i = order.indexOf(c.label); return i < 0 ? order.length : i; };
+    const list = state.data.cashAccounts.slice().sort((a, b) => rank(a) - rank(b));
+    const html =
+      '<div class="cash-total"><span class="label">합계</span><span class="num">' + won(state.data.summary.cashBalance) + "</span></div>" +
+      (list.length ? '<ul class="cash-list">' + list.map((c, i) =>
+        '<li class="cash-row" data-i="' + i + '"><button class="cash-head" aria-expanded="false"><span>' + esc(c.label) + '</span><span class="num">' + won(c.amount) + "</span></button>" +
+        '<div class="cash-edit hidden"></div></li>').join("") + "</ul>"
+        : '<p class="helper">아직 등록한 예수금이 없어요.</p>') +
+      '<button class="add-row" id="cashAdd">예수금 추가</button><div id="cashNew" class="hidden"></div>';
 
-    openSheet("예수금", body, (sheet) => {
-      async function save(label, amount, btn, btnLabel) {
-        if (amount === null || isNaN(amount)) return showErr($("cashErr"), "금액을 숫자로 넣어 주세요.");
-        setBusy(btn, true, btnLabel);
-        const res = await api("api/set_cash", { method: "POST", body: { label: label, amount: amount, portfolio: pid() } });
-        setBusy(btn, false, btnLabel);
-        if (!res.ok) return showErr($("cashErr"), errMsg(res));
-        closeSheet();
-        toast(res.data.label + " 예수금 " + won(res.data.after) + " · 합계 " + won(res.data.totalCash));
-        load({ quiet: true });
-      }
-      sheet.querySelectorAll("[data-save]").forEach((b) => b.onclick = () => {
-        const i = Number(b.dataset.save);
-        save(list[i].label, toNumber(sheet.querySelector('[data-ci="' + i + '"]').value), b, "저장");
-      });
-      $("nSave").onclick = () => {
-        const label = $("nLabel").value.trim();
-        if (!label) return showErr($("cashErr"), "이름을 넣어 주세요.");
-        save(label, toNumber($("nAmount").value), $("nSave"), "추가");
-      };
+    openSheet({
+      title: "예수금", html: html,
+      onMount(sheet) {
+        function closeAll() {
+          sheet.querySelectorAll(".cash-row").forEach((r) => { r.classList.remove("open"); r.querySelector(".cash-head").setAttribute("aria-expanded", "false"); const e = r.querySelector(".cash-edit"); e.innerHTML = ""; e.classList.add("hidden"); });
+          $("cashNew").innerHTML = ""; $("cashNew").classList.add("hidden"); $("cashAdd").classList.remove("hidden");
+        }
+        async function save(label, amount, btn, errEl) {
+          if (amount == null) return setErr(errEl, "금액을 넣어 주세요. 비우려면 0을 넣어 주세요.");
+          busy(btn, true, "저장");
+          const res = await api("api/set_cash", { body: { label: label, amount: amount, portfolio: pid() } });
+          if (!res.ok) { busy(btn, false, "저장"); return setErr(errEl, errMsg(res)); }
+          closeSheet();
+          toast(res.data.label + " 예수금을 " + won(res.data.after) + "으로 바꿨어요" + (res.data.createdAccount ? " · 같은 이름의 계좌도 만들었어요" : ""));
+          load({ quiet: true });
+        }
+        sheet.querySelectorAll(".cash-row").forEach((row) => {
+          const c = list[Number(row.dataset.i)];
+          row.querySelector(".cash-head").onclick = () => {
+            const wasOpen = row.classList.contains("open");
+            closeAll();
+            if (wasOpen) return;
+            row.classList.add("open");
+            row.querySelector(".cash-head").setAttribute("aria-expanded", "true");
+            const box = row.querySelector(".cash-edit");
+            box.classList.remove("hidden");
+            box.innerHTML = numberField({ id: "cAmt", label: "새 금액", unit: "원", value: shownValue(c.amount, 0) }) +
+              '<p class="err" id="cErr2" role="alert"></p><div class="btn-pair"><button class="btn" id="cCancel">취소</button><button class="btn primary" id="cSave">저장</button></div>';
+            const inp = $("cAmt");
+            const help = () => { $("cAmtHelp").textContent = koreanWon(parseNum(inp.value)); };
+            bindNumber(inp, 0, help); help();
+            inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length);
+            $("cCancel").onclick = closeAll;
+            $("cSave").onclick = () => save(c.label, parseNum(inp.value), $("cSave"), $("cErr2"));
+          };
+        });
+        $("cashAdd").onclick = () => {
+          closeAll();
+          $("cashAdd").classList.add("hidden");
+          const box = $("cashNew");
+          box.classList.remove("hidden");
+          box.innerHTML = '<div style="margin-top:14px"><label class="field"><span class="field-label">이름</span><span class="box"><input id="nLabel" placeholder="예: 토스증권" maxlength="50" autocomplete="off"></span>' +
+            '<span class="helper">계좌 이름과 같게 쓰면 계좌 예수금으로 묶여요. 없는 이름이면 같은 이름의 계좌도 만들어져요.</span></label>' +
+            numberField({ id: "nAmt", label: "금액", unit: "원" }) +
+            '<p class="err" id="nErr" role="alert"></p><div class="btn-pair"><button class="btn" id="nCancel">취소</button><button class="btn primary" id="nSave">저장</button></div></div>';
+          bindNumber($("nAmt"), 0, (v) => { $("nAmtHelp").textContent = koreanWon(v); });
+          $("nLabel").focus();
+          $("nCancel").onclick = closeAll;
+          $("nSave").onclick = () => {
+            const label = $("nLabel").value.trim();
+            if (!label) return setErr($("nErr"), "이름을 넣어 주세요.");
+            save(label, parseNum($("nAmt").value), $("nSave"), $("nErr"));
+          };
+        };
+      },
+    });
+  }
+
+  // ───── 계좌 순서 ─────
+  function orderSheet() {
+    const d = state.data;
+    const accounts = d.accountList.slice();
+    const info = {};
+    d.holdings.forEach((h) => { const i = info[h.account] || (info[h.account] = { n: 0, v: 0 }); i.n++; i.v += h.valueKRW; });
+    const grip = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 9h14M5 15h14"/></svg>';
+    const html =
+      '<p class="helper" style="margin:0 0 14px">오른쪽 손잡이를 끌어서 순서를 바꿔요. 스냅샷 웹앱의 계좌 순서도 같이 바뀌어요.</p>' +
+      '<ul class="order-list" id="oList">' + accounts.map((a) => {
+        const i = info[a.name];
+        return '<li class="order-row" data-id="' + esc(a.id) + '"><span class="order-pos num"></span>' +
+          '<span class="row-main"><span class="row-name">' + esc(a.name) + '</span><span class="row-sub num">' + (i ? i.n + "종목 · " + won(i.v) : "보유 종목 없음") + "</span></span>" +
+          '<button class="handle" aria-label="' + esc(a.name) + ' 순서 옮기기, 위아래 화살표 키로 이동">' + grip + "</button></li>";
+      }).join("") + "</ul>" +
+      '<p class="err" id="oErr" role="alert"></p><button class="btn primary" id="oSave" disabled>순서 저장</button>';
+
+    openSheet({
+      title: "계좌 순서", html: html,
+      onMount() {
+        const listEl = $("oList");
+        const initial = accounts.map((a) => a.id).join(",");
+        const ids = () => Array.from(listEl.children).map((li) => li.dataset.id);
+        function refresh() {
+          Array.from(listEl.children).forEach((li, i) => { li.querySelector(".order-pos").textContent = i + 1; });
+          $("oSave").disabled = ids().join(",") === initial;
+        }
+        refresh();
+        listEl.querySelectorAll(".handle").forEach((handle) => {
+          const row = handle.closest(".order-row");
+          handle.addEventListener("pointerdown", (e) => {
+            e.preventDefault();
+            try { handle.setPointerCapture(e.pointerId); } catch (err) { /* 합성 이벤트 등 */ }
+            row.classList.add("dragging");
+            const move = (ev) => {
+              const prev = row.previousElementSibling, next = row.nextElementSibling;
+              // 끌고 있는 행은 DOM 에서 떼지 않고 이웃 행을 옮긴다 (포인터 캡처 유지)
+              if (prev && ev.clientY < prev.getBoundingClientRect().top + prev.offsetHeight / 2) { listEl.insertBefore(prev, row.nextElementSibling); refresh(); }
+              else if (next && ev.clientY > next.getBoundingClientRect().top + next.offsetHeight / 2) { listEl.insertBefore(next, row); refresh(); }
+            };
+            const end = () => {
+              row.classList.remove("dragging");
+              handle.removeEventListener("pointermove", move);
+              handle.removeEventListener("pointerup", end);
+              handle.removeEventListener("pointercancel", end);
+            };
+            handle.addEventListener("pointermove", move);
+            handle.addEventListener("pointerup", end);
+            handle.addEventListener("pointercancel", end);
+          });
+          handle.addEventListener("keydown", (e) => {
+            if (e.key === "ArrowUp" && row.previousElementSibling) { listEl.insertBefore(row.previousElementSibling, row.nextElementSibling); }
+            else if (e.key === "ArrowDown" && row.nextElementSibling) { listEl.insertBefore(row.nextElementSibling, row); }
+            else return;
+            e.preventDefault();
+            refresh();
+            handle.focus();
+          });
+        });
+        $("oSave").onclick = async () => {
+          busy($("oSave"), true, "순서 저장");
+          const res = await api("api/reorder_accounts", { body: { accountIds: ids(), portfolio: pid() } });
+          if (!res.ok) { busy($("oSave"), false, "순서 저장"); return setErr($("oErr"), errMsg(res)); }
+          closeSheet();
+          toast("계좌 순서를 저장했어요");
+          load({ quiet: true });
+        };
+      },
     });
   }
 
   // ───── 설정 ─────
   function settingsSheet() {
-    const body =
-      '<div class="kv"><span class="k">연결된 주소</span><span style="word-break:break-all;text-align:right">' + esc(state.baseUrl || "-") + "</span></div>" +
-      '<button class="btn" id="sDisc" style="margin-top:14px;color:var(--danger)">연결 해제</button>' +
-      '<div id="sConfirm" class="confirm hidden"><div>연결을 해제할까요? 다시 쓰려면 토큰을 다시 넣어야 해요.</div>' +
-      '<div class="btn-row"><button class="btn" id="sNo">취소</button><button class="btn danger" id="sYes">해제</button></div></div>';
-    openSheet("설정", body, () => {
-      $("sDisc").onclick = () => { $("sConfirm").classList.remove("hidden"); $("sDisc").classList.add("hidden"); };
-      $("sNo").onclick = () => { $("sConfirm").classList.add("hidden"); $("sDisc").classList.remove("hidden"); };
-      $("sYes").onclick = async () => {
-        await api("api/disconnect", { method: "POST" });
-        closeSheet();
-        state.data = null; state.portfolioId = null; store.set(null);
-        show("connect");
-      };
+    const html =
+      '<div class="kv-line"><span>연결된 주소</span><span>' + esc(state.baseUrl || "-") + "</span></div>" +
+      '<div id="sSlot"><button class="btn" id="sDisc" style="color:var(--danger)">연결 해제</button></div>';
+    openSheet({
+      title: "연결 설정", html: html,
+      onMount() {
+        $("sDisc").onclick = () => {
+          $("sSlot").innerHTML = '<p class="confirm-text">연결을 해제할까요? 다시 쓰려면 토큰을 다시 넣어야 해요.</p>' +
+            '<div class="btn-pair"><button class="btn" id="sNo">취소</button><button class="btn danger" id="sYes">연결 해제</button></div>';
+          $("sNo").onclick = settingsSheet;
+          $("sYes").onclick = async () => {
+            await api("api/disconnect", { body: {} });
+            closeSheet();
+            state.data = null; state.portfolioId = null; store.set("sf.portfolio", null);
+            show("connect");
+          };
+        };
+      },
     });
   }
 
   // ───── 이벤트 ─────
   $("cBtn").onclick = async () => {
     const baseUrl = $("cUrl").value.trim(), token = $("cToken").value.trim();
-    if (!baseUrl || !token) return showErr($("cErr"), "주소와 토큰을 모두 넣어 주세요.");
-    showErr($("cErr"), "");
-    setBusy($("cBtn"), true, "연결");
-    const r = await api("api/setup", { method: "POST", body: { baseUrl: baseUrl, token: token } });
-    setBusy($("cBtn"), false, "연결");
-    if (!r.ok) return showErr($("cErr"), errMsg(r));
+    if (!baseUrl || !token) return setErr($("cErr"), "주소와 토큰을 모두 넣어 주세요.");
+    setErr($("cErr"), "");
+    $("cBtn").disabled = true; $("cBtn").textContent = "확인하는 중…";
+    const r = await api("api/setup", { body: { baseUrl: baseUrl, token: token } });
+    $("cBtn").disabled = false; $("cBtn").textContent = "연결";
+    if (!r.ok) return setErr($("cErr"), errMsg(r));
     $("cToken").value = "";
-    toast("연결됐어요");
+    toast("연결했어요");
     load();
   };
-  $("refreshBtn").onclick = () => load({ quiet: true }).then(() => toast("새로고침 완료"));
+  $("refreshBtn").onclick = () => load({ quiet: true }).then((ok) => { if (ok) toast("최신 상태로 불러왔어요"); });
   $("retryBtn").onclick = () => load();
   $("settingsBtn").onclick = settingsSheet;
   $("addBtn").onclick = () => tradeSheet("BUY");
   $("reduceBtn").onclick = () => tradeSheet("SELL");
-  $("chips").addEventListener("click", (e) => {
+  $("portfolios").addEventListener("click", (e) => {
     const b = e.target.closest("[data-pid]");
-    if (!b) return;
+    if (!b || b.getAttribute("aria-pressed") === "true") return;
     state.portfolioId = b.dataset.pid || null;
-    store.set(state.portfolioId);
+    store.set("sf.portfolio", state.portfolioId);
     state.data = null;
     load();
   });
   $("content").addEventListener("click", (e) => {
     if (e.target.closest("#cashBtn")) return cashSheet();
-    const row = e.target.closest("[data-hid]");
-    if (row) { const h = findHolding(row.dataset.hid); if (h) holdingSheet(h); }
+    if (e.target.closest("#orderBtn")) return orderSheet();
+    if (e.target.closest("#emptyAdd")) return tradeSheet("BUY");
+    const v = e.target.closest("[data-view]");
+    if (v) { state.view = v.dataset.view; store.set("sf.view", state.view); return render(); }
+    const row = e.target.closest("[data-stock]");
+    if (row) stockSheet(row.dataset.stock, row.dataset.hid);
   });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSheet(); });
 
-  state.portfolioId = store.get();
+  state.portfolioId = store.get("sf.portfolio");
+  state.view = store.get("sf.view") === "account" ? "account" : "stock";
+  show("main");
+  $("content").innerHTML = skeleton();
   load();
 })();
 </script>
