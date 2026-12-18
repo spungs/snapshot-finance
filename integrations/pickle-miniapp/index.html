@@ -108,7 +108,8 @@
   .row-rate { font-size: 13px; color: var(--muted); }
   .row-rate.profit { color: var(--profit); }
   .row-rate.loss { color: var(--loss); }
-  .row-rate .alt { color: var(--faint); font-size: 12px; margin-right: 6px; }
+  .row-rate .alt { font-size: 12px; font-weight: 400; margin-right: 6px; color: var(--faint); }
+  .row-rate .krw { font-weight: 600; }
   .dot { width: 8px; height: 8px; border-radius: 2px; flex: none; }
   .empty { padding: 36px 20px; text-align: center; color: var(--muted); }
   .empty .btn { margin-top: 14px; width: auto; display: inline-block; padding: 11px 20px; }
@@ -608,8 +609,8 @@
   /** 금액은 원화, 수익률도 원화 기준(환율 손익 포함). 달러 종목은 달러 기준 수익률을 옆에 흐리게 함께 보여준다. */
   function rowSide(x) {
     if (!x.priced) return '<span class="row-side"><span class="row-value muted">시세 없음</span></span>';
-    const krw = '<span class="' + tone(x.rateKRW) + '">' + (x.rateKRW == null ? "-" : pct(x.rateKRW)) + "</span>";
-    const usd = x.currency === "USD" && x.rate != null ? '<span class="alt">달러 ' + pct(x.rate) + "</span>" : "";
+    const krw = '<span class="krw ' + tone(x.rateKRW) + '">' + (x.rateKRW == null ? "-" : pct(x.rateKRW)) + "</span>";
+    const usd = x.currency === "USD" && x.rate != null ? '<span class="alt">달러 <span class="' + tone(x.rate) + '">' + pct(x.rate) + "</span></span>" : "";
     return '<span class="row-side"><span class="row-value num">' + won(x.valueKRW) + '</span><span class="row-rate num">' + usd + krw + "</span></span>";
   }
   function stockRow(g, color) {
@@ -653,7 +654,7 @@
       const meta = "평단 " + money(h.averagePrice, h.currency) +
         (h.currency === "USD" && h.purchaseRate ? " · 매입 환율 " + fmtNum(h.purchaseRate, 2) + "원" : "") +
         (h.priced
-          ? (h.currency === "USD" ? " · 달러 " + pct(rateOf(h)) + " · 원화 " : " · ") + '<span class="' + tone(h.rateKRW) + '">' + pct(h.rateKRW) + "</span>"
+          ? (h.currency === "USD" ? ' · 달러 <span class="' + tone(rateOf(h)) + '">' + pct(rateOf(h)) + "</span> · 원화 " : " · ") + '<span class="' + tone(h.rateKRW) + '">' + pct(h.rateKRW) + "</span>"
           : "");
       return '<article class="hcard" data-hid="' + esc(h.holdingId) + '">' +
         '<div class="hcard-head"><b>' + esc(h.account) + '</b><span class="num">' + fmtNum(h.quantity) + "주</span></div>" +
