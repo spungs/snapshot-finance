@@ -110,16 +110,23 @@ export function PortfolioShareButton({ holdings, summary, userName }: Props) {
                 ? valueKrw.div(totalValue).times(100).toDecimalPlaces(2).toNumber()
                 : 0
 
-            const payload = holdings
-                .map(h => {
-                    const valueKrw = h.currency === 'USD'
-                        ? new Decimal(h.currentValue).times(exRate)
-                        : new Decimal(h.currentValue)
-                    return {
-                        ticker: h.stockCode,
-                        weightPercent: weightPercent(valueKrw),
-                    }
-                })
+            // holdings 는 계좌×종목 row 라 같은 종목이 여러 계좌에 있으면 중복된다.
+            // 화면 도넛처럼 종목 단위로 합산한 뒤 비중을 계산한다.
+            const valueByTicker = new Map<string, Decimal>()
+            for (const h of holdings) {
+                const valueKrw = h.currency === 'USD'
+                    ? new Decimal(h.currentValue).times(exRate)
+                    : new Decimal(h.currentValue)
+                valueByTicker.set(
+                    h.stockCode,
+                    (valueByTicker.get(h.stockCode) ?? new Decimal(0)).plus(valueKrw),
+                )
+            }
+            const payload = [...valueByTicker.entries()]
+                .map(([ticker, valueKrw]) => ({
+                    ticker,
+                    weightPercent: weightPercent(valueKrw),
+                }))
                 .sort((a, b) => b.weightPercent - a.weightPercent)
 
             if (summary.cashBalance > 0) {

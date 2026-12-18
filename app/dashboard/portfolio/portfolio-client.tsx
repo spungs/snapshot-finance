@@ -868,7 +868,8 @@ export function PortfolioClient({ initialHoldings, summary, userName, accounts =
                                 )
                             })()}
                             {currentSummary.cashBalance > 0 && (() => {
-                                const totalAssets = currentSummary.totalValue + currentSummary.cashBalance
+                                // totalValue 는 이미 총자산(주식 평가금 + 예수금)이라 예수금을 또 더하면 이중 계산된다.
+                                const totalAssets = currentSummary.totalValue
                                 const cashWeight = totalAssets > 0
                                     ? (currentSummary.cashBalance / totalAssets) * 100
                                     : 0
