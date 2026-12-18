@@ -80,6 +80,32 @@
   .split-btn:active { background: var(--pressed); }
   .split-btn .label::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-left: 4px; border-right: 1.5px solid currentColor; border-top: 1.5px solid currentColor; transform: translateY(-1px) rotate(45deg); }
 
+  /* ── 추이 ── */
+  .trend { padding: 16px 20px 14px; margin-top: 12px; }
+  .trend-head { display: flex; align-items: center; min-height: 34px; margin-bottom: 10px; }
+  .seg-sm button { padding: 5px 12px; font-size: 13px; }
+  .trend-read { min-height: 70px; }
+  .tr-k { font-size: 13px; color: var(--muted); }
+  .tr-v { font-size: 20px; font-weight: 700; letter-spacing: -.3px; margin-top: 1px; }
+  .tr-v small { font-size: 14px; font-weight: 600; }
+  .tr-s { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .tr-rows { display: grid; gap: 3px; margin-top: 4px; }
+  .tr-row { display: flex; align-items: center; gap: 8px; font-size: 15px; }
+  .tr-row i { width: 12px; height: 3px; border-radius: 2px; flex: none; }
+  .tr-row .who { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tr-row b { font-weight: 700; }
+  .tr-row small { margin-left: auto; font-size: 12px; color: var(--faint); }
+  .trend-chart { height: 168px; margin: 8px -6px 0; touch-action: pan-y; -webkit-user-select: none; user-select: none; }
+  .trend-chart svg { display: block; max-width: 100%; cursor: crosshair; }
+  .trend-empty { height: 100%; display: grid; place-items: center; text-align: center; color: var(--muted); font-size: 13px; padding: 0 20px; }
+  .trend-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 11px; color: var(--faint); margin-top: 2px; }
+  .trend-foot .lg { display: flex; gap: 10px; }
+  .trend-foot .lg i { display: inline-block; width: 14px; border-top: 2px solid var(--faint); margin-right: 4px; vertical-align: middle; }
+  .trend-foot .lg i.dash { border-top-style: dashed; }
+  .periods { display: flex; gap: 4px; margin-top: 12px; }
+  .periods button { flex: 1; padding: 7px 0; border-radius: 9px; font-size: 13px; font-weight: 600; color: var(--muted); text-align: center; }
+  .periods button[aria-selected="true"] { background: var(--field); color: var(--fg); }
+
   /* ── 보기 전환 ── */
   .toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 22px 0 10px; }
   .seg { display: inline-flex; padding: 3px; border-radius: 12px; background: var(--field); }
@@ -102,6 +128,7 @@
   .row:active { background: var(--pressed); }
   .row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   .row-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row-name .fn { font-size: 13px; font-weight: 400; color: var(--muted); margin-left: 6px; }
   .row-sub { font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .row-side { flex: none; display: flex; flex-direction: column; align-items: flex-end; }
   .row-value { font-weight: 600; }
@@ -309,6 +336,12 @@
   const pct = (v) => (Math.abs(v) < 0.005 ? "0.00%" : sign(v) + Math.abs(v).toFixed(2) + "%");
   const tone = (v) => (v > 0 ? "profit" : v < 0 ? "loss" : "");
   const unitOf = (cur) => (cur === "USD" ? "달러" : "원");
+
+  // 종목 이름: 해외는 티커가 메인·풀네임이 서브, 국내는 코드가 숫자라 종목명이 메인·코드가 서브
+  const isKR = (x) => x.exchange === "KOSPI" || x.exchange === "KOSDAQ";
+  const mainName = (x) => (isKR(x) ? x.name : x.stockCode);
+  const subName = (x) => (isKR(x) ? x.stockCode : x.name);
+  const nameHtml = (x) => '<span class="tk">' + esc(mainName(x)) + '</span><span class="fn">' + esc(subName(x)) + "</span>";
 
   /** 51744000 → "5,174만 4,000원" (만 원 이상만) */
   function koreanWon(n) {
@@ -544,8 +577,7 @@
     const top = priced.slice(0, PALETTE.length);
     const rest = priced.slice(PALETTE.length).reduce((s, g) => s + g.valueKRW, 0);
     // 범례는 짧게: 해외 종목은 티커, 국내 종목(숫자 코드)은 종목명
-    const short = (g) => (g.exchange === "KOSPI" || g.exchange === "KOSDAQ" ? g.name : g.stockCode);
-    const parts = top.map((g, i) => ({ name: short(g), value: g.valueKRW, color: PALETTE[i], code: g.stockCode }));
+    const parts = top.map((g, i) => ({ name: mainName(g), value: g.valueKRW, color: PALETTE[i], code: g.stockCode }));
     if (rest > 0) parts.push({ name: "그 외 " + (priced.length - PALETTE.length) + "종목", value: rest, color: "var(--other)" });
     if (cash > 0) parts.push({ name: "예수금", value: cash, color: "var(--cash)" });
     parts.forEach((p) => { p.pct = (p.value / total) * 100; });
@@ -578,6 +610,7 @@
       '<div><p class="label">주식 평가</p><p class="v num">' + won(s.totalStockValue) + "</p></div>" +
       '<button class="split-btn" id="cashBtn" aria-label="예수금 ' + won(s.cashBalance) + ', 수정하기"><p class="label">예수금</p><p class="v num">' + won(s.cashBalance) + "</p></button>" +
       "</div></section>";
+    html += '<section class="card trend" id="trend" aria-label="추이"></section>';
 
     const byAccount = state.view === "account";
     html += '<div class="toolbar"><div class="seg" role="tablist" aria-label="보기">' +
@@ -605,6 +638,7 @@
       });
     }
     $("content").innerHTML = html;
+    renderTrend();
   }
 
   /** 금액은 원화, 수익률도 원화 기준(환율 손익 포함). 달러 종목은 달러 기준 수익률을 옆에 흐리게 함께 보여준다. */
@@ -618,20 +652,222 @@
     const sub = fmtNum(g.quantity) + "주 · 평단 " + money(g.avg, g.currency) + (g.holdings.length > 1 ? " · 계좌 " + g.holdings.length + "곳" : "");
     return '<button class="row" data-stock="' + esc(g.stockCode) + '">' +
       '<span class="dot" style="background:' + (color || "var(--other)") + '" aria-hidden="true"></span>' +
-      '<span class="row-main"><span class="row-name">' + esc(g.name) + '</span><span class="row-sub num">' + sub + "</span></span>" +
+      '<span class="row-main"><span class="row-name">' + nameHtml(g) + '</span><span class="row-sub num">' + sub + "</span></span>" +
       rowSide(g) + "</button>";
   }
   function holdingRow(h) {
     return '<button class="row" data-stock="' + esc(h.stockCode) + '" data-hid="' + esc(h.holdingId) + '">' +
-      '<span class="row-main"><span class="row-name">' + esc(h.name) + '</span><span class="row-sub num">' + fmtNum(h.quantity) + "주 · 평단 " + money(h.averagePrice, h.currency) + "</span></span>" +
+      '<span class="row-main"><span class="row-name">' + nameHtml(h) + '</span><span class="row-sub num">' + fmtNum(h.quantity) + "주 · 평단 " + money(h.averagePrice, h.currency) + "</span></span>" +
       rowSide(Object.assign({ rate: rateOf(h) }, h)) + "</button>";
+  }
+
+  // ───── 추이 그래프 (매일 저장된 스냅샷, 시세 조회 없음) ─────
+  const PERIODS = [["1M", "1개월"], ["3M", "3개월"], ["6M", "6개월"], ["1Y", "1년"], ["ALL", "전체"]];
+  const PERSON_COLORS = ["#7950F2", "#F59F00", "#12B886"];
+  const hist = { mode: "asset", period: "3M", cache: {}, seq: 0 };
+  const periodLabel = (k) => (k === "ALL" ? "전체 기간" : PERIODS.find((p) => p[0] === k)[1]);
+  const dms = (d) => Date.parse(d + "T00:00:00+09:00");
+  const dayLabel = (d) => { const [y, m, dd] = d.split("-").map(Number); const dt = new Date(y, m - 1, dd); return m + "월 " + dd + "일 (" + "일월화수목금토"[dt.getDay()] + ")"; };
+  function shortWon(v) {
+    const a = Math.abs(v), s = v < 0 ? "-" : "";
+    if (a >= 1e8) return s + (a / 1e8).toFixed(2).replace(/\.?0+$/, "") + "억";
+    if (a >= 1e4) return s + group3(String(Math.round(a / 1e4))) + "만";
+    return s + group3(String(Math.round(a)));
+  }
+  const pp = (v) => (Math.abs(v) < 0.005 ? "0.00%p" : sign(v) + Math.abs(v).toFixed(2) + "%p");
+
+  async function fetchHist(p, period) {
+    const key = (p.isSelf ? "" : p.id) + "|" + period;
+    if (hist.cache[key]) return hist.cache[key];
+    const r = await api("api/history?period=" + period + (p.isSelf ? "" : "&portfolio=" + encodeURIComponent(p.id)));
+    if (r.ok) hist.cache[key] = r;
+    return r;
+  }
+
+  function renderTrend() {
+    const el = $("trend");
+    if (!el) return;
+    const canCompare = state.portfolios.length > 1;
+    if (!canCompare) hist.mode = "asset";
+    const cmp = hist.mode === "compare";
+    el.innerHTML =
+      '<div class="trend-head">' +
+      (canCompare
+        ? '<div class="seg seg-sm" role="tablist" aria-label="추이 종류"><button role="tab" data-tmode="asset" aria-selected="' + !cmp + '">총자산</button><button role="tab" data-tmode="compare" aria-selected="' + cmp + '">수익률 비교</button></div>'
+        : '<p class="label">총자산 추이</p>') +
+      "</div>" +
+      '<div class="trend-read" id="trendRead"></div>' +
+      '<div class="trend-chart" id="trendChart"><div class="sk" style="height:100%"></div></div>' +
+      '<div class="trend-foot" id="trendFoot"></div>' +
+      '<div class="periods" role="tablist" aria-label="기간">' + PERIODS.map((p) => '<button role="tab" data-period="' + p[0] + '" aria-selected="' + (p[0] === hist.period) + '">' + p[1] + "</button>").join("") + "</div>";
+    loadTrend();
+  }
+
+  async function loadTrend() {
+    const my = ++hist.seq;
+    const cmp = hist.mode === "compare";
+    const cur = state.data.portfolio;
+    const targets = cmp ? state.portfolios : [cur];
+    const results = await Promise.all(targets.map((p) => fetchHist(p, hist.period)));
+    if (my !== hist.seq || !$("trendChart")) return;
+    const failed = results.find((r) => !r.ok);
+    if (failed) return trendMessage(errMsg(failed));
+    if (cmp) drawCompare(targets.map((p, i) => ({ name: p.isSelf ? "나" : p.name, color: PERSON_COLORS[i % PERSON_COLORS.length], points: results[i].data.points })));
+    else drawAsset(results[0].data.points);
+  }
+
+  function trendMessage(msg) {
+    $("trendRead").innerHTML = "";
+    $("trendFoot").innerHTML = "";
+    $("trendChart").innerHTML = '<p class="trend-empty">' + esc(msg) + "</p>";
+  }
+  const NOT_ENOUGH = "이 기간에는 그래프를 그릴 기록이 부족해요. 기록은 매일 장 마감 후 자동으로 쌓여요.";
+
+  function nearest(pts, t) {
+    if (!pts.length) return null;
+    const day = 86400000;
+    if (t < pts[0].x - 2 * day || t > pts[pts.length - 1].x + 2 * day) return null;
+    let best = pts[0];
+    for (const p of pts) if (Math.abs(p.x - t) < Math.abs(best.x - t)) best = p;
+    return best;
+  }
+
+  /** 선 그래프 공통: lines[{pts:[{x,y}], color, dash, area}], baseline(y), extra(X,Y)→svg, onScrub(hits|null) */
+  function chart(o) {
+    const box = $("trendChart");
+    const W = Math.max(240, box.clientWidth), H = box.clientHeight || 168;
+    const PT = 20, PB = 20, PX = 6, PR = o.baseline != null ? 30 : 6;
+    const xs = [], ys = [];
+    o.lines.forEach((l) => l.pts.forEach((p) => { xs.push(p.x); ys.push(p.y); }));
+    if (o.baseline != null) ys.push(o.baseline);
+    let x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs), y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys);
+    if (x1 === x0) x1 = x0 + 1;
+    if (y1 === y0) { y1 += 1; y0 -= 1; }
+    const X = (x) => PX + ((x - x0) / (x1 - x0)) * (W - PX - PR);
+    const Y = (y) => PT + (1 - (y - y0) / (y1 - y0)) * (H - PT - PB);
+    const d = (pts) => pts.map((p, i) => (i ? "L" : "M") + X(p.x).toFixed(1) + " " + Y(p.y).toFixed(1)).join("");
+    let svg = '<svg viewBox="0 0 ' + W + " " + H + '" width="' + W + '" height="' + H + '" role="img" aria-label="' + esc(o.label) + '">';
+    o.lines.forEach((l, i) => {
+      if (!l.area || l.pts.length < 2) return;
+      svg += '<defs><linearGradient id="tg' + i + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:' + l.color + ';stop-opacity:.18"/><stop offset="1" style="stop-color:' + l.color + ';stop-opacity:0"/></linearGradient></defs>' +
+        '<path d="' + d(l.pts) + "L" + X(l.pts[l.pts.length - 1].x).toFixed(1) + " " + (H - PB) + "L" + X(l.pts[0].x).toFixed(1) + " " + (H - PB) + 'Z" style="fill:url(#tg' + i + ')"/>';
+    });
+    if (o.baseline != null) {
+      const by = Y(o.baseline).toFixed(1);
+      svg += '<line x1="0" x2="' + (W - PR + 4) + '" y1="' + by + '" y2="' + by + '" style="stroke:var(--faint);stroke-width:1;stroke-dasharray:3 4;opacity:.7"/>' +
+        '<text x="' + W + '" y="' + (+by + 4) + '" text-anchor="end" style="font-size:11px;fill:var(--faint)">0%</text>';
+    }
+    o.lines.forEach((l) => {
+      if (!l.pts.length) return;
+      svg += '<path d="' + d(l.pts) + '" style="fill:none;stroke:' + l.color + ";stroke-width:" + (l.dash ? 1.5 : 2.2) + ";stroke-linejoin:round;stroke-linecap:round" + (l.dash ? ";stroke-dasharray:4 4;opacity:.9" : "") + '"/>';
+    });
+    if (o.extra) svg += o.extra(X, Y, W);
+    svg += '<g id="tGuide" style="display:none"><line id="tGuideLine" y1="' + (PT - 8) + '" y2="' + (H - PB + 4) + '" style="stroke:var(--muted);stroke-width:1;opacity:.5"/>' +
+      o.lines.map((l, i) => '<circle id="tDot' + i + '" r="4.5" style="fill:' + l.color + ';stroke:var(--card);stroke-width:2"/>').join("") + "</g></svg>";
+    box.innerHTML = svg;
+
+    const svgEl = box.querySelector("svg");
+    const scrub = (e) => {
+      const r = svgEl.getBoundingClientRect();
+      const t = x0 + (((e.clientX - r.left) * (W / r.width) - PX) / (W - PX - PR)) * (x1 - x0);
+      const hits = o.lines.map((l) => nearest(l.pts, t));
+      const anchor = hits.find((h) => h);
+      if (!anchor) return;
+      $("tGuide").style.display = "";
+      $("tGuideLine").setAttribute("x1", X(anchor.x));
+      $("tGuideLine").setAttribute("x2", X(anchor.x));
+      hits.forEach((h, i) => {
+        const c = $("tDot" + i);
+        if (!h) { c.style.display = "none"; return; }
+        c.style.display = "";
+        c.setAttribute("cx", X(h.x));
+        c.setAttribute("cy", Y(h.y));
+      });
+      o.onScrub(hits);
+    };
+    const leave = () => { const g = $("tGuide"); if (g) g.style.display = "none"; o.onScrub(null); };
+    svgEl.addEventListener("pointerdown", scrub);
+    svgEl.addEventListener("pointermove", scrub);
+    svgEl.addEventListener("pointerleave", leave);
+    svgEl.addEventListener("pointercancel", leave);
+    svgEl.addEventListener("pointerup", (e) => { if (e.pointerType !== "mouse") leave(); });
+    o.onScrub(null);
+  }
+
+  function drawAsset(points) {
+    if (points.length < 2) return trendMessage(NOT_ENOUGH);
+    const first = points[0], last = points[points.length - 1];
+    const change = last.totalAsset - first.totalAsset;
+    const col = change >= 0 ? "var(--profit)" : "var(--loss)";
+    const main = points.map((p) => ({ x: dms(p.date), y: p.totalAsset, p: p }));
+    const inv = points.map((p) => ({ x: dms(p.date), y: p.invested, p: p }));
+    let hi = main[0], lo = main[0];
+    main.forEach((p) => { if (p.y > hi.y) hi = p; if (p.y < lo.y) lo = p; });
+    const read = $("trendRead");
+    $("trendFoot").innerHTML = '<span class="num">' + first.date.replace(/-/g, ".") + '</span><span class="lg"><span><i style="border-color:' + col + '"></i>총자산</span><span><i class="dash"></i>투자원금</span></span><span class="num">' + last.date.replace(/-/g, ".") + "</span>";
+    chart({
+      label: periodLabel(hist.period) + " 총자산 추이",
+      lines: [{ pts: inv, color: "var(--faint)", dash: true }, { pts: main, color: col, area: true }],
+      extra: (X, Y, W) => {
+        const lab = (p, text, above) => {
+          const x = Math.min(Math.max(X(p.x), 34), W - 34);
+          return '<text x="' + x.toFixed(1) + '" y="' + (Y(p.y) + (above ? -8 : 16)).toFixed(1) + '" text-anchor="middle" style="font-size:11px;fill:var(--muted)">' + text + "</text>";
+        };
+        return hi === lo ? "" : lab(hi, "최고 " + shortWon(hi.y), true) + lab(lo, "최저 " + shortWon(lo.y), false);
+      },
+      onScrub: (hits) => {
+        const h = hits && hits[1];
+        if (!h) {
+          const invChange = last.invested - first.invested;
+          read.innerHTML = '<p class="tr-k">' + periodLabel(hist.period) + " 동안 총자산</p>" +
+            '<p class="tr-v num ' + tone(change) + '">' + signedMoney(change, "KRW") + " <small>(" + pct(first.totalAsset ? (change / first.totalAsset) * 100 : 0) + ")</small></p>" +
+            '<p class="tr-s num">투자원금 ' + (invChange ? signedMoney(invChange, "KRW") : "변화 없음") + " · 수익률 " + pct(first.profitRatePct) + " → " + '<span class="' + tone(last.profitRatePct) + '">' + pct(last.profitRatePct) + "</span></p>";
+          return;
+        }
+        const p = h.p;
+        read.innerHTML = '<p class="tr-k">' + dayLabel(p.date) + "</p>" +
+          '<p class="tr-v num">' + won(p.totalAsset) + "</p>" +
+          '<p class="tr-s num">투자원금 ' + won(p.invested) + ' · 수익률 <span class="' + tone(p.profitRatePct) + '">' + pct(p.profitRatePct) + "</span></p>";
+      },
+    });
+  }
+
+  function drawCompare(series) {
+    // 공정한 비교: 모두 기록이 있는 구간부터만 그린다 (한 사람만 있는 앞부분은 잘라냄)
+    const withData = series.filter((s) => s.points.length);
+    const common = withData.length ? withData.map((s) => s.points[0].date).sort().pop() : null;
+    const clipped = withData.some((s) => s.points[0].date < common);
+    const lines = series.map((s) => ({ name: s.name, color: s.color, pts: s.points.filter((p) => p.date >= common).map((p) => ({ x: dms(p.date), y: p.profitRatePct, p: p })) }));
+    if (!lines.some((l) => l.pts.length >= 2)) return trendMessage(NOT_ENOUGH);
+    const read = $("trendRead");
+    const all = lines.flatMap((l) => l.pts.map((p) => p.p.date)).sort();
+    const headline = clipped ? "함께 기록된 " + common.replace(/-/g, ".") + "부터 수익률" : periodLabel(hist.period) + " 수익률";
+    $("trendFoot").innerHTML = '<span class="num">' + all[0].replace(/-/g, ".") + '</span><span class="lg">수익률 = 평가손익 ÷ 투자원금</span><span class="num">' + all[all.length - 1].replace(/-/g, ".") + "</span>";
+    const row = (l, value, extra) => '<div class="tr-row"><i style="background:' + l.color + '"></i><span class="who">' + esc(l.name) + '</span><b class="num ' + (value == null ? "" : tone(value)) + '">' + (value == null ? "기록 없음" : pct(value)) + "</b>" + (extra ? '<small class="num">' + extra + "</small>" : "") + "</div>";
+    chart({
+      label: periodLabel(hist.period) + " 수익률 비교",
+      baseline: 0,
+      lines: lines,
+      onScrub: (hits) => {
+        if (!hits) {
+          read.innerHTML = '<p class="tr-k">' + headline + '</p><div class="tr-rows">' + lines.map((l) => {
+            if (!l.pts.length) return row(l, null);
+            const a = l.pts[0].y, b = l.pts[l.pts.length - 1].y;
+            return row(l, b, "시작 대비 " + pp(b - a));
+          }).join("") + "</div>";
+          return;
+        }
+        const anchor = hits.find((h) => h);
+        read.innerHTML = '<p class="tr-k">' + dayLabel(anchor.p.date) + '</p><div class="tr-rows">' + lines.map((l, i) => row(l, hits[i] ? hits[i].y : null)).join("") + "</div>";
+      },
+    });
   }
 
   // ───── 종목 상세 (계좌별 보유 + 추가·줄이기·정정·삭제) ─────
   function stockSheet(code, focusHid) {
     const g = stocks(state.data).find((x) => x.stockCode === code);
     if (!g) return closeSheet();
-    const sub = esc(g.stockCode) + " · " + esc(g.exchange || "") + (g.currentPrice > 0 ? " · 현재가 " + money(g.currentPrice, g.currency) : " · 시세 없음");
+    const sub = esc(subName(g)) + " · " + esc(g.exchange || "") + (g.currentPrice > 0 ? " · 현재가 " + money(g.currentPrice, g.currency) : " · 시세 없음");
     let html = "";
     if (g.priced) {
       const usdStock = g.currency === "USD";
@@ -665,7 +901,7 @@
     }).join("");
 
     openSheet({
-      title: g.name, sub: sub, html: html,
+      title: mainName(g), sub: sub, html: html,
       onMount(sheet) {
         sheet.querySelectorAll(".hcard").forEach((card) => {
           const h = state.data.holdings.find((x) => x.holdingId === card.dataset.hid);
@@ -714,14 +950,14 @@
       const res = await api("api/set_holding", { body: Object.assign({ holdingId: h.holdingId, portfolio: pid() }, patch) });
       if (!res.ok) { busy($("eSave"), false, "정정 저장"); return setErr($("eErr"), errMsg(res)); }
       closeSheet();
-      toast(h.name + " 정정했어요 · " + fmtNum(res.data.after.quantity) + "주, 평단 " + money(res.data.after.averagePrice, h.currency));
+      toast(mainName(h) + " 정정했어요 · " + fmtNum(res.data.after.quantity) + "주, 평단 " + money(res.data.after.averagePrice, h.currency));
       load({ quiet: true });
     };
   }
 
   function deleteConfirm(h, slot) {
     slot.innerHTML =
-      '<p class="confirm-text">' + esc(h.account) + "의 " + esc(h.name) + " " + fmtNum(h.quantity) + "주를 목록에서 삭제할까요?</p>" +
+      '<p class="confirm-text">' + esc(h.account) + "의 " + esc(mainName(h)) + " " + fmtNum(h.quantity) + "주를 목록에서 삭제할까요?</p>" +
       '<p class="err" id="dErr" role="alert"></p>' +
       '<div class="btn-pair"><button class="btn" id="dCancel">취소</button><button class="btn danger" id="dYes">삭제</button></div>';
     $("dCancel").onclick = () => { slot.innerHTML = ""; };
@@ -730,7 +966,7 @@
       const res = await api("api/delete_holding", { body: { holdingId: h.holdingId, portfolio: pid() } });
       if (!res.ok) { busy($("dYes"), false, "삭제"); return setErr($("dErr"), errMsg(res)); }
       closeSheet();
-      toast(h.name + " 삭제했어요");
+      toast(mainName(h) + " 삭제했어요");
       load({ quiet: true });
     };
   }
@@ -781,7 +1017,7 @@
       const area = $("tStock");
       const buy = t.mode === "BUY";
       if (t.stock) {
-        area.innerHTML = '<div class="selected"><span class="row-main"><span class="row-name">' + esc(t.stock.name) + '</span><span class="row-sub">' + esc(t.stock.stockCode) + " · " + esc(t.stock.exchange || "") + "</span></span>" +
+        area.innerHTML = '<div class="selected"><span class="row-main"><span class="row-name">' + nameHtml(t.stock) + '</span><span class="row-sub">' + esc(t.stock.exchange || "") + "</span></span>" +
           '<button class="text-btn" id="tChange">다른 종목</button></div>';
         $("tChange").onclick = () => { t.stock = null; t.account = null; renderAll(); const q = $("tQ"); if (q) q.focus(); };
         return;
@@ -802,7 +1038,7 @@
             const found = r.data.stocks;
             $("tResults").innerHTML = found.length ? found.map((s, i) => {
               const n = holdersOf(s.stockCode).reduce((a, h) => a + h.quantity, 0);
-              return '<button class="pick" data-i="' + i + '"><span class="row-main"><span class="row-name">' + esc(s.name) + '</span><span class="row-sub">' + esc(s.stockCode) + " · " + esc(s.exchange) + "</span></span>" +
+              return '<button class="pick" data-i="' + i + '"><span class="row-main"><span class="row-name">' + nameHtml(s) + '</span><span class="row-sub">' + esc(s.exchange) + "</span></span>" +
                 (n ? '<span class="pick-badge num">보유 ' + fmtNum(n) + "주</span>" : "") + "</button>";
             }).join("") : '<p class="helper" style="padding:8px">"' + esc(q) + '"에 맞는 종목이 없어요. 티커나 정확한 종목명으로 찾아 보세요.</p>';
             $("tResults").querySelectorAll(".pick").forEach((b) => b.onclick = () => {
@@ -816,7 +1052,7 @@
       } else {
         const list = stocks(state.data);
         area.innerHTML = '<p class="section-label">어떤 종목을 줄일까요?</p>' + (list.length
-          ? '<div class="picks">' + list.map((g, i) => '<button class="pick" data-i="' + i + '"><span class="row-main"><span class="row-name">' + esc(g.name) + '</span><span class="row-sub num">' + fmtNum(g.quantity) + "주" + (g.holdings.length > 1 ? " · 계좌 " + g.holdings.length + "곳" : " · " + esc(g.holdings[0].account)) + "</span></span></button>").join("") + "</div>"
+          ? '<div class="picks">' + list.map((g, i) => '<button class="pick" data-i="' + i + '"><span class="row-main"><span class="row-name">' + nameHtml(g) + '</span><span class="row-sub num">' + fmtNum(g.quantity) + "주" + (g.holdings.length > 1 ? " · 계좌 " + g.holdings.length + "곳" : " · " + esc(g.holdings[0].account)) + "</span></span></button>").join("") + "</div>"
           : '<p class="helper">줄일 보유 종목이 없어요.</p>');
         area.querySelectorAll(".pick").forEach((b) => b.onclick = () => {
           const g = list[Number(b.dataset.i)];
@@ -918,8 +1154,8 @@
       if (!res.ok) { busy(btn, false, label); return setErr($("tErr"), errMsg(res)); }
       closeSheet();
       const r = res.data;
-      if (buy) toast(t.stock.name + " " + fmtNum(t.qty) + "주 추가했어요 · 보유 " + fmtNum(r.holding.quantity) + "주, 평단 " + money(r.holding.averagePrice, r.currency));
-      else toast(t.stock.name + " " + fmtNum(t.qty) + "주 줄였어요 · " + (r.closed ? "보유 목록에서 빠졌어요" : "남은 수량 " + fmtNum(r.holding.quantity) + "주"));
+      if (buy) toast(mainName(t.stock) + " " + fmtNum(t.qty) + "주 추가했어요 · 보유 " + fmtNum(r.holding.quantity) + "주, 평단 " + money(r.holding.averagePrice, r.currency));
+      else toast(mainName(t.stock) + " " + fmtNum(t.qty) + "주 줄였어요 · " + (r.closed ? "보유 목록에서 빠졌어요" : "남은 수량 " + fmtNum(r.holding.quantity) + "주"));
       load({ quiet: true });
     }
   }
@@ -1120,6 +1356,10 @@
     if (e.target.closest("#cashBtn")) return cashSheet();
     if (e.target.closest("#orderBtn")) return orderSheet();
     if (e.target.closest("#emptyAdd")) return tradeSheet("BUY");
+    const tm = e.target.closest("[data-tmode]");
+    if (tm) { if (hist.mode !== tm.dataset.tmode) { hist.mode = tm.dataset.tmode; store.set("sf.trend", hist.mode); renderTrend(); } return; }
+    const pd = e.target.closest("[data-period]");
+    if (pd) { if (hist.period !== pd.dataset.period) { hist.period = pd.dataset.period; store.set("sf.period", hist.period); renderTrend(); } return; }
     const v = e.target.closest("[data-view]");
     if (v) { state.view = v.dataset.view; store.set("sf.view", state.view); return render(); }
     const row = e.target.closest("[data-stock]");
@@ -1129,6 +1369,10 @@
 
   state.portfolioId = store.get("sf.portfolio");
   state.view = store.get("sf.view") === "account" ? "account" : "stock";
+  hist.mode = store.get("sf.trend") === "compare" ? "compare" : "asset";
+  hist.period = PERIODS.some((p) => p[0] === store.get("sf.period")) ? store.get("sf.period") : "3M";
+  let resizeTimer = null;
+  window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { if ($("trendChart")) loadTrend(); }, 150); });
   show("main");
   $("content").innerHTML = skeleton();
   load();

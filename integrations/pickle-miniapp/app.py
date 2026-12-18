@@ -229,6 +229,17 @@ def get_portfolio():
     return reply(client.get_portfolio(target))
 
 
+@app.get("/api/history")
+def history():
+    client = make_client()
+    if client is None:
+        return not_connected()
+    target, err = with_portfolio(client, request.args.get("portfolio", ""))
+    if err:
+        return err
+    return reply(client.history(request.args.get("period", "3M"), portfolio=target))
+
+
 @app.get("/api/search_stock")
 def search_stock():
     client = make_client()

@@ -187,6 +187,13 @@ class EndpointTest(unittest.TestCase):
         self.assertEqual(s.calls[0]["method"], "PUT")
         self.assertEqual(s.calls[0]["json"], {"label": "토스증권", "amount": 50000})
 
+    def test_history(self):
+        c, s = client_with(FakeResponse(200, {"ok": True, "data": {"points": []}}))
+        c.history("1y", portfolio=GF)
+        self.assertEqual(s.calls[0]["method"], "GET")
+        self.assertEqual(s.calls[0]["url"], BASE + API_PREFIX + "/history")
+        self.assertEqual(s.calls[0]["params"], {"period": "1Y", "portfolio": GF})
+
     def test_reorder_accounts(self):
         c, s = client_with(FakeResponse(200, {"ok": True, "data": {}}))
         c.reorder_accounts(("a2", "a1"), portfolio=GF)

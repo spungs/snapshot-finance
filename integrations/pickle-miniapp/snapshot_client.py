@@ -119,6 +119,10 @@ class SnapshotClient:
         """요약(원화) + 계좌 + 예수금 + 보유 종목."""
         return self._request("GET", "/portfolio", portfolio=portfolio)
 
+    def history(self, period="3M", portfolio=None):
+        """추이: 매일 저장된 스냅샷 합계. period 는 1M/3M/6M/1Y/ALL."""
+        return self._request("GET", "/history", portfolio=portfolio, params={"period": (period or "3M").upper()})
+
     def search_stock(self, query):
         """종목명/티커로 stockCode 후보 검색."""
         return self._request("GET", "/stocks/search", params={"q": (query or "").strip()})
