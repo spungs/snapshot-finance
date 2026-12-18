@@ -108,6 +108,7 @@
   .row-rate { font-size: 13px; color: var(--muted); }
   .row-rate.profit { color: var(--profit); }
   .row-rate.loss { color: var(--loss); }
+  .row-rate .alt { color: var(--faint); font-size: 12px; margin-right: 6px; }
   .dot { width: 8px; height: 8px; border-radius: 2px; flex: none; }
   .empty { padding: 36px 20px; text-align: center; color: var(--muted); }
   .empty .btn { margin-top: 14px; width: auto; display: inline-block; padding: 11px 20px; }
@@ -185,6 +186,11 @@
   .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 14px 16px; border-radius: 14px; background: var(--field); margin-bottom: 18px; }
   .stats .v { font-size: 16px; font-weight: 700; margin-top: 1px; }
   .stats .r { font-size: 13px; font-weight: 600; }
+  .breakdown { grid-column: 1 / -1; border-top: 1px solid var(--line); padding-top: 10px; font-size: 14px; }
+  .breakdown .kv { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; }
+  .breakdown .kv span:first-child { color: var(--muted); flex: none; }
+  .breakdown .kv span:last-child { font-weight: 600; text-align: right; }
+  .breakdown .note { font-size: 12px; color: var(--faint); margin-top: 4px; }
   .hcard { border-radius: 16px; box-shadow: inset 0 0 0 1px var(--line); padding: 14px 16px; }
   .hcard + .hcard { margin-top: 10px; }
   .hcard-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
@@ -427,6 +433,11 @@
       h.priced = h.currentPrice > 0;
       h.cost = h.quantity * h.averagePrice;
       h.valueKRW = h.priced ? (h.currency === "USD" ? h.currentValue * fx : h.currentValue) : 0;
+      // 원화 매입원가는 매입 환율로 동결 (서버 합계와 같은 규칙: 매입 환율이 없거나 1 이면 현재 환율)
+      const pr = h.currency === "USD" ? (h.purchaseRate && h.purchaseRate !== 1 ? h.purchaseRate : fx) : 1;
+      h.costKRW = h.cost * pr;
+      h.fxProfitKRW = h.currency === "USD" ? h.cost * (fx - pr) : 0;
+      h.rateKRW = h.priced && h.costKRW > 0 ? ((h.valueKRW - h.costKRW) / h.costKRW) * 100 : null;
     });
   }
   function accountOrder(d) {
@@ -438,7 +449,7 @@
     d.holdings.forEach((h) => {
       let g = map.get(h.stockCode);
       if (!g) {
-        g = { stockCode: h.stockCode, name: h.name, currency: h.currency, exchange: h.exchange, currentPrice: h.currentPrice, holdings: [], quantity: 0, cost: 0, value: 0, valueKRW: 0, priced: true };
+        g = { stockCode: h.stockCode, name: h.name, currency: h.currency, exchange: h.exchange, currentPrice: h.currentPrice, holdings: [], quantity: 0, cost: 0, value: 0, valueKRW: 0, costKRW: 0, fxProfitKRW: 0, priced: true };
         map.set(h.stockCode, g);
       }
       g.holdings.push(h);
@@ -446,6 +457,8 @@
       g.cost += h.cost;
       g.value += h.currentValue;
       g.valueKRW += h.valueKRW;
+      g.costKRW += h.costKRW;
+      g.fxProfitKRW += h.fxProfitKRW;
       g.priced = g.priced && h.priced;
     });
     const list = Array.from(map.values());
@@ -453,6 +466,8 @@
       g.avg = g.quantity ? g.cost / g.quantity : 0;
       g.profit = g.value - g.cost;
       g.rate = g.priced && g.cost > 0 ? (g.profit / g.cost) * 100 : null;
+      g.profitKRW = g.valueKRW - g.costKRW;
+      g.rateKRW = g.priced && g.costKRW > 0 ? (g.profitKRW / g.costKRW) * 100 : null;
       g.holdings.sort((a, b) => order.indexOf(a.account) - order.indexOf(b.account));
     });
     return list.sort((a, b) => (b.priced - a.priced) || (b.valueKRW - a.valueKRW));
@@ -526,7 +541,9 @@
     if (total <= 0) return { parts: [], total: 0 };
     const top = priced.slice(0, PALETTE.length);
     const rest = priced.slice(PALETTE.length).reduce((s, g) => s + g.valueKRW, 0);
-    const parts = top.map((g, i) => ({ name: g.name, value: g.valueKRW, color: PALETTE[i], code: g.stockCode }));
+    // 범례는 짧게: 해외 종목은 티커, 국내 종목(숫자 코드)은 종목명
+    const short = (g) => (g.exchange === "KOSPI" || g.exchange === "KOSDAQ" ? g.name : g.stockCode);
+    const parts = top.map((g, i) => ({ name: short(g), value: g.valueKRW, color: PALETTE[i], code: g.stockCode }));
     if (rest > 0) parts.push({ name: "그 외 " + (priced.length - PALETTE.length) + "종목", value: rest, color: "var(--other)" });
     if (cash > 0) parts.push({ name: "예수금", value: cash, color: "var(--cash)" });
     parts.forEach((p) => { p.pct = (p.value / total) * 100; });
@@ -588,21 +605,24 @@
     $("content").innerHTML = html;
   }
 
-  function rowSide(priced, valueKRW, rate) {
-    if (!priced) return '<span class="row-side"><span class="row-value muted">시세 없음</span></span>';
-    return '<span class="row-side"><span class="row-value num">' + won(valueKRW) + '</span><span class="row-rate num ' + tone(rate) + '">' + (rate == null ? "-" : pct(rate)) + "</span></span>";
+  /** 금액은 원화, 수익률도 원화 기준(환율 손익 포함). 달러 종목은 달러 기준 수익률을 옆에 흐리게 함께 보여준다. */
+  function rowSide(x) {
+    if (!x.priced) return '<span class="row-side"><span class="row-value muted">시세 없음</span></span>';
+    const krw = '<span class="' + tone(x.rateKRW) + '">' + (x.rateKRW == null ? "-" : pct(x.rateKRW)) + "</span>";
+    const usd = x.currency === "USD" && x.rate != null ? '<span class="alt">달러 ' + pct(x.rate) + "</span>" : "";
+    return '<span class="row-side"><span class="row-value num">' + won(x.valueKRW) + '</span><span class="row-rate num">' + usd + krw + "</span></span>";
   }
   function stockRow(g, color) {
     const sub = fmtNum(g.quantity) + "주 · 평단 " + money(g.avg, g.currency) + (g.holdings.length > 1 ? " · 계좌 " + g.holdings.length + "곳" : "");
     return '<button class="row" data-stock="' + esc(g.stockCode) + '">' +
       '<span class="dot" style="background:' + (color || "var(--other)") + '" aria-hidden="true"></span>' +
       '<span class="row-main"><span class="row-name">' + esc(g.name) + '</span><span class="row-sub num">' + sub + "</span></span>" +
-      rowSide(g.priced, g.valueKRW, g.rate) + "</button>";
+      rowSide(g) + "</button>";
   }
   function holdingRow(h) {
     return '<button class="row" data-stock="' + esc(h.stockCode) + '" data-hid="' + esc(h.holdingId) + '">' +
       '<span class="row-main"><span class="row-name">' + esc(h.name) + '</span><span class="row-sub num">' + fmtNum(h.quantity) + "주 · 평단 " + money(h.averagePrice, h.currency) + "</span></span>" +
-      rowSide(h.priced, h.valueKRW, rateOf(h)) + "</button>";
+      rowSide(Object.assign({ rate: rateOf(h) }, h)) + "</button>";
   }
 
   // ───── 종목 상세 (계좌별 보유 + 추가·줄이기·정정·삭제) ─────
@@ -612,16 +632,29 @@
     const sub = esc(g.stockCode) + " · " + esc(g.exchange || "") + (g.currentPrice > 0 ? " · 현재가 " + money(g.currentPrice, g.currency) : " · 시세 없음");
     let html = "";
     if (g.priced) {
+      const usdStock = g.currency === "USD";
       html += '<div class="stats">' +
         '<div><p class="label">평가금액</p><p class="v num">' + won(g.valueKRW) + "</p></div>" +
-        '<div><p class="label">평가손익</p><p class="v num ' + tone(g.profit) + '">' + signedMoney(g.profit, g.currency) + "</p>" +
-        '<p class="r num ' + tone(g.profit) + '">' + pct(g.rate) + "</p></div></div>";
+        '<div><p class="label">' + (usdStock ? "원화 손익" : "평가손익") + '</p><p class="v num ' + tone(g.profitKRW) + '">' + signedMoney(g.profitKRW, "KRW") + "</p>" +
+        '<p class="r num ' + tone(g.profitKRW) + '">' + pct(g.rateKRW) + "</p></div>";
+      if (usdStock) {
+        const fx = state.data.summary.usdKrw;
+        const priceKRW = g.profit * fx;
+        // 원화 손익 = 주가 손익(달러 손익 × 현재 환율) + 환율 손익(달러 원가 × (현재 환율 − 매입 환율))
+        html += '<div class="breakdown">' +
+          '<div class="kv"><span>주가 손익</span><span class="num ' + tone(g.profit) + '">' + signedMoney(g.profit, "USD") + " (" + pct(g.rate) + ") · " + signedMoney(priceKRW, "KRW") + "</span></div>" +
+          '<div class="kv"><span>환율 손익</span><span class="num ' + tone(g.fxProfitKRW) + '">' + signedMoney(g.fxProfitKRW, "KRW") + "</span></div>" +
+          '<p class="note num">현재 환율 ' + fmtNum(fx, 2) + "원 기준" + (g.holdings.length === 1 && g.holdings[0].purchaseRate ? ", 매입 환율 " + fmtNum(g.holdings[0].purchaseRate, 2) + "원" : "") + "</p></div>";
+      }
+      html += "</div>";
     }
     if (g.holdings.length > 1) html += '<p class="section-label">계좌 ' + g.holdings.length + "곳에 나눠 보유 중</p>";
     html += g.holdings.map((h) => {
       const meta = "평단 " + money(h.averagePrice, h.currency) +
         (h.currency === "USD" && h.purchaseRate ? " · 매입 환율 " + fmtNum(h.purchaseRate, 2) + "원" : "") +
-        (h.priced ? " · " + "<span class=\"" + tone(h.profit) + "\">" + pct(rateOf(h)) + "</span>" : "");
+        (h.priced
+          ? (h.currency === "USD" ? " · 달러 " + pct(rateOf(h)) + " · 원화 " : " · ") + '<span class="' + tone(h.rateKRW) + '">' + pct(h.rateKRW) + "</span>"
+          : "");
       return '<article class="hcard" data-hid="' + esc(h.holdingId) + '">' +
         '<div class="hcard-head"><b>' + esc(h.account) + '</b><span class="num">' + fmtNum(h.quantity) + "주</span></div>" +
         '<p class="hcard-meta num">' + meta + "</p>" +
