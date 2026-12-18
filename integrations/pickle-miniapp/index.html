@@ -816,11 +816,13 @@
     const change = last.totalAsset - first.totalAsset;
     const col = change >= 0 ? "var(--profit)" : "var(--loss)";
     const main = points.map((p) => ({ x: dms(p.date), y: p.totalAsset, p: p }));
-    const inv = points.map((p) => ({ x: dms(p.date), y: p.invested, p: p }));
+    // 점선 = 원금 + 예수금. 총자산(주식+예수금)과의 간격이 곧 평가손익이 되도록 예수금을 양쪽에 넣는다.
+    const base = (p) => p.invested + p.cash;
+    const inv = points.map((p) => ({ x: dms(p.date), y: base(p), p: p }));
     let hi = main[0], lo = main[0];
     main.forEach((p) => { if (p.y > hi.y) hi = p; if (p.y < lo.y) lo = p; });
     const read = $("trendRead");
-    $("trendFoot").innerHTML = '<span class="num">' + first.date.replace(/-/g, ".") + '</span><span class="lg"><span><i style="border-color:' + col + '"></i>총자산</span><span><i class="dash"></i>투자원금</span></span><span class="num">' + last.date.replace(/-/g, ".") + "</span>";
+    $("trendFoot").innerHTML = '<span class="num">' + first.date.replace(/-/g, ".") + '</span><span class="lg"><span><i style="border-color:' + col + '"></i>총자산</span><span><i class="dash"></i>원금(예수금 포함)</span></span><span class="num">' + last.date.replace(/-/g, ".") + "</span>";
     chart({
       label: periodLabel(hist.period) + " 총자산 추이",
       lines: [{ pts: inv, color: "var(--faint)", dash: true }, { pts: main, color: col, area: true }],
@@ -834,16 +836,16 @@
       onScrub: (hits) => {
         const h = hits && hits[1];
         if (!h) {
-          const invChange = last.invested - first.invested;
+          const invChange = base(last) - base(first);
           read.innerHTML = '<p class="tr-k">' + periodLabel(hist.period) + " 동안 총자산</p>" +
             '<p class="tr-v num ' + tone(change) + '">' + signedMoney(change, "KRW") + "</p>" +
-            '<p class="tr-s num">투자원금 ' + (invChange ? signedMoney(invChange, "KRW") : "변화 없음") + " · 수익률 " + pct(first.profitRatePct) + " → " + '<span class="' + tone(last.profitRatePct) + '">' + pct(last.profitRatePct) + "</span></p>";
+            '<p class="tr-s num">원금(예수금 포함) ' + (invChange ? signedMoney(invChange, "KRW") : "변화 없음") + " · 수익률 " + pct(first.profitRatePct) + " → " + '<span class="' + tone(last.profitRatePct) + '">' + pct(last.profitRatePct) + "</span></p>";
           return;
         }
         const p = h.p;
         read.innerHTML = '<p class="tr-k">' + dayLabel(p.date) + "</p>" +
           '<p class="tr-v num">' + won(p.totalAsset) + "</p>" +
-          '<p class="tr-s num">투자원금 ' + won(p.invested) + ' · 수익률 <span class="' + tone(p.profitRatePct) + '">' + pct(p.profitRatePct) + "</span></p>";
+          '<p class="tr-s num">원금(예수금 포함) ' + won(base(p)) + ' · 평가손익 <span class="' + tone(p.profitRatePct) + '">' + signedMoney(p.totalAsset - base(p), "KRW") + " (" + pct(p.profitRatePct) + ")</span></p>";
       },
     });
   }
