@@ -710,8 +710,8 @@ export function PortfolioClient({ initialHoldings, summary, userName, accounts =
     return (
         <div className="max-w-[480px] md:max-w-2xl mx-auto w-full">
             {/* Hero — page title + page-level actions (일괄 등록 + 공유) */}
-            <section className="px-6 pt-3 pb-4 flex items-end justify-between gap-3">
-                <h1 className="hero-serif text-[2rem] text-foreground leading-tight">
+            <section className="px-4 sm:px-6 pt-3 pb-4 flex items-end justify-between gap-2">
+                <h1 className="hero-serif text-[1.25rem] sm:text-[2rem] text-foreground leading-tight whitespace-nowrap shrink-0">
                     {language === 'ko' ? '현재 보유 자산' : 'Current Holdings'}
                 </h1>
                 <div className="flex items-center gap-1">
