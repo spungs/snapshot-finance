@@ -82,7 +82,13 @@
 
   /* ── 추이 ── */
   .trend { padding: 16px 20px 14px; margin-top: 12px; }
-  .trend-head { display: flex; align-items: center; min-height: 34px; margin-bottom: 10px; }
+  .trend-head { display: flex; align-items: center; gap: 8px; min-height: 34px; margin-bottom: 10px; }
+  .trend-title { font-size: 15px; font-weight: 600; }
+  .trend-toggle { margin-left: auto; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 10px; color: var(--muted); }
+  .trend-toggle svg { transform: rotate(180deg); transition: transform .2s ease; }
+  .trend.closed { padding-top: 10px; padding-bottom: 10px; }
+  .trend.closed .trend-head { margin-bottom: 0; cursor: pointer; }
+  .trend.closed .trend-toggle svg { transform: none; }
   .seg-sm button { padding: 5px 12px; font-size: 13px; }
   .trend-read { min-height: 70px; }
   .tr-k { font-size: 13px; color: var(--muted); }
@@ -664,7 +670,7 @@
   // ───── 추이 그래프 (매일 저장된 스냅샷, 시세 조회 없음) ─────
   const PERIODS = [["1M", "1개월"], ["3M", "3개월"], ["6M", "6개월"], ["1Y", "1년"], ["ALL", "전체"]];
   const PERSON_COLORS = ["#7950F2", "#F59F00", "#12B886"];
-  const hist = { mode: "asset", period: "3M", cache: {}, seq: 0 };
+  const hist = { mode: "asset", period: "3M", open: true, cache: {}, seq: 0 };
   const periodLabel = (k) => (k === "ALL" ? "전체 기간" : PERIODS.find((p) => p[0] === k)[1]);
   const dms = (d) => Date.parse(d + "T00:00:00+09:00");
   const dayLabel = (d) => { const [y, m, dd] = d.split("-").map(Number); const dt = new Date(y, m - 1, dd); return m + "월 " + dd + "일 (" + "일월화수목금토"[dt.getDay()] + ")"; };
@@ -690,16 +696,26 @@
     const canCompare = state.portfolios.length > 1;
     if (!canCompare) hist.mode = "asset";
     const cmp = hist.mode === "compare";
+    const toggle = '<button class="trend-toggle" data-ttoggle aria-expanded="' + hist.open + '" aria-controls="trendBody" aria-label="추이 ' + (hist.open ? "접기" : "펼치기") + '">' +
+      '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" style="fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round"/></svg></button>';
+    if (!hist.open) {
+      hist.seq++;
+      el.classList.add("closed");
+      el.innerHTML = '<div class="trend-head" data-ttoggle><p class="trend-title">추이</p>' + toggle + "</div>";
+      return;
+    }
+    el.classList.remove("closed");
     el.innerHTML =
       '<div class="trend-head">' +
       (canCompare
         ? '<div class="seg seg-sm" role="tablist" aria-label="추이 종류"><button role="tab" data-tmode="asset" aria-selected="' + !cmp + '">총자산</button><button role="tab" data-tmode="compare" aria-selected="' + cmp + '">수익률 비교</button></div>'
-        : '<p class="label">총자산 추이</p>') +
-      "</div>" +
+        : '<p class="trend-title">총자산 추이</p>') +
+      toggle + "</div>" +
+      '<div id="trendBody">' +
       '<div class="trend-read" id="trendRead"></div>' +
       '<div class="trend-chart" id="trendChart"><div class="sk" style="height:100%"></div></div>' +
       '<div class="trend-foot" id="trendFoot"></div>' +
-      '<div class="periods" role="tablist" aria-label="기간">' + PERIODS.map((p) => '<button role="tab" data-period="' + p[0] + '" aria-selected="' + (p[0] === hist.period) + '">' + p[1] + "</button>").join("") + "</div>";
+      '<div class="periods" role="tablist" aria-label="기간">' + PERIODS.map((p) => '<button role="tab" data-period="' + p[0] + '" aria-selected="' + (p[0] === hist.period) + '">' + p[1] + "</button>").join("") + "</div></div>";
     loadTrend();
   }
 
@@ -820,7 +836,7 @@
         if (!h) {
           const invChange = last.invested - first.invested;
           read.innerHTML = '<p class="tr-k">' + periodLabel(hist.period) + " 동안 총자산</p>" +
-            '<p class="tr-v num ' + tone(change) + '">' + signedMoney(change, "KRW") + " <small>(" + pct(first.totalAsset ? (change / first.totalAsset) * 100 : 0) + ")</small></p>" +
+            '<p class="tr-v num ' + tone(change) + '">' + signedMoney(change, "KRW") + "</p>" +
             '<p class="tr-s num">투자원금 ' + (invChange ? signedMoney(invChange, "KRW") : "변화 없음") + " · 수익률 " + pct(first.profitRatePct) + " → " + '<span class="' + tone(last.profitRatePct) + '">' + pct(last.profitRatePct) + "</span></p>";
           return;
         }
@@ -1356,6 +1372,8 @@
     if (e.target.closest("#cashBtn")) return cashSheet();
     if (e.target.closest("#orderBtn")) return orderSheet();
     if (e.target.closest("#emptyAdd")) return tradeSheet("BUY");
+    const tt = e.target.closest("[data-ttoggle]");
+    if (tt) { hist.open = !hist.open; store.set("sf.trendClosed", hist.open ? "" : "1"); renderTrend(); const b = document.querySelector(".trend-toggle"); if (b && e.detail === 0) b.focus(); return; }
     const tm = e.target.closest("[data-tmode]");
     if (tm) { if (hist.mode !== tm.dataset.tmode) { hist.mode = tm.dataset.tmode; store.set("sf.trend", hist.mode); renderTrend(); } return; }
     const pd = e.target.closest("[data-period]");
@@ -1370,6 +1388,7 @@
   state.portfolioId = store.get("sf.portfolio");
   state.view = store.get("sf.view") === "account" ? "account" : "stock";
   hist.mode = store.get("sf.trend") === "compare" ? "compare" : "asset";
+  hist.open = store.get("sf.trendClosed") !== "1";
   hist.period = PERIODS.some((p) => p[0] === store.get("sf.period")) ? store.get("sf.period") : "3M";
   let resizeTimer = null;
   window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { if ($("trendChart")) loadTrend(); }, 150); });
