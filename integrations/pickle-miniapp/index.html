@@ -108,7 +108,8 @@
   .row-rate { font-size: 13px; color: var(--muted); }
   .row-rate.profit { color: var(--profit); }
   .row-rate.loss { color: var(--loss); }
-  .row-rate .alt { font-size: 12px; font-weight: 400; margin-right: 6px; color: var(--faint); }
+  .row-rate .alt { font-size: 12px; font-weight: 400; color: var(--faint); }
+  .row-rate .alt::after { content: ""; display: inline-block; width: 1px; height: 11px; margin: 0 8px; vertical-align: -1px; background: rgba(127, 127, 127, .45); }
   .row-rate .krw { font-weight: 600; }
   .dot { width: 8px; height: 8px; border-radius: 2px; flex: none; }
   .empty { padding: 36px 20px; text-align: center; color: var(--muted); }
