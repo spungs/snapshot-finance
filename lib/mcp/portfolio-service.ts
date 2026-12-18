@@ -120,6 +120,25 @@ function matchAccount(accounts: AccountRow[], name: string): AccountRow {
     throw new McpToolError(`'${name}' 계좌를 찾을 수 없습니다. 가능한 계좌: ${all}`, 'ACCOUNT_NOT_FOUND')
 }
 
+/**
+ * 계좌 표시 순서 변경. accountIds 는 사용자의 계좌 전체를 원하는 순서로 나열해야 한다 (빠지거나 남의 계좌면 거절).
+ * 웹앱 계좌 화면(reorderAccounts 액션)과 같은 displayOrder 를 쓰므로 양쪽 순서가 함께 바뀐다.
+ */
+export async function reorderAccounts(userId: string, accountIds: string[]) {
+    if (new Set(accountIds).size !== accountIds.length) throw new McpToolError('같은 계좌가 두 번 들어 있습니다.')
+    const current = await listAccounts(userId)
+    const owned = new Set(current.map(a => a.id))
+    if (accountIds.length !== current.length || !accountIds.every(id => owned.has(id))) {
+        throw new McpToolError('계좌 전체를 빠짐없이 나열해야 합니다. get_portfolio 의 accountList 로 확인하세요.')
+    }
+    await prisma.$transaction(
+        accountIds.map((id, index) => prisma.brokerageAccount.update({ where: { id }, data: { displayOrder: index } })),
+    )
+    await afterMutation(userId, { accounts: true })
+    const byId = new Map(current.map(a => [a.id, a]))
+    return { accounts: accountIds.map(id => byId.get(id)!) }
+}
+
 // ───────────────────────── 종목 ─────────────────────────
 
 export interface StockCandidate {
@@ -183,6 +202,8 @@ export async function getPortfolio(userId: string) {
     const { holdings, summary } = result.data
     return {
         accounts: accounts.map(a => a.name),
+        /** 표시 순서(displayOrder)대로 — 순서 변경(reorderAccounts)에 id 가 필요하다 */
+        accountList: accounts,
         summary: {
             totalValueKRW: summary.totalValue,
             totalStockValueKRW: summary.totalStockValue,

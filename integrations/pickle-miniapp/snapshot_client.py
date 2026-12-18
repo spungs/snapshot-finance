@@ -160,6 +160,10 @@ class SnapshotClient:
     def delete_holding(self, holding_id, portfolio=None):
         return self._request("DELETE", "/holdings/" + quote(str(holding_id), safe=""), portfolio=portfolio)
 
+    def reorder_accounts(self, account_ids, portfolio=None):
+        """계좌 표시 순서 변경. account_ids 는 get_portfolio 의 accountList id 전체를 원하는 순서로."""
+        return self._request("PUT", "/accounts/order", portfolio=portfolio, body={"accountIds": list(account_ids or [])})
+
     def set_cash(self, label, amount, portfolio=None):
         """예수금 라벨 하나의 금액(원) 설정. 없는 라벨이면 추가."""
         return self._request("PUT", "/cash", portfolio=portfolio, body={"label": label, "amount": amount})

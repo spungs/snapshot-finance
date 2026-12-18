@@ -187,6 +187,14 @@ class EndpointTest(unittest.TestCase):
         self.assertEqual(s.calls[0]["method"], "PUT")
         self.assertEqual(s.calls[0]["json"], {"label": "토스증권", "amount": 50000})
 
+    def test_reorder_accounts(self):
+        c, s = client_with(FakeResponse(200, {"ok": True, "data": {}}))
+        c.reorder_accounts(("a2", "a1"), portfolio=GF)
+        self.assertEqual(s.calls[0]["method"], "PUT")
+        self.assertEqual(s.calls[0]["url"], BASE + API_PREFIX + "/accounts/order")
+        self.assertEqual(s.calls[0]["json"], {"accountIds": ["a2", "a1"]})
+        self.assertEqual(s.calls[0]["params"], {"portfolio": GF})
+
 
 class ResolvePortfolioTest(unittest.TestCase):
     def test_self_aliases_need_no_request(self):
@@ -322,6 +330,19 @@ class AppTest(unittest.TestCase):
         r = self.http.post("/api/set_cash", json={"label": "토스", "amount": 1, "portfolio": "철수"})
         self.assertEqual(r.status_code, 404)
         self.assertEqual(r.get_json()["error"]["code"], "PORTFOLIO_NOT_FOUND")
+
+    def test_reorder_accounts_requires_list(self):
+        self.connect()
+        r = self.http.post("/api/reorder_accounts", json={"accountIds": "a1"})
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(r.get_json()["error"]["code"], "VALIDATION_ERROR")
+
+    def test_reorder_accounts_passes_ids(self):
+        self.connect()
+        s = self.fake_session(FakeResponse(200, {"ok": True, "data": {"accounts": []}}))
+        r = self.http.post("/api/reorder_accounts", json={"accountIds": ["a2", "a1"]})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(s.calls[0]["json"], {"accountIds": ["a2", "a1"]})
 
     def test_disconnect_removes_config(self):
         self.connect()

@@ -25,6 +25,8 @@ export const GET = pickleRoute(async ({ portfolio }) => {
             usdKrw: new Decimal(p.summary.usdKrw).toDecimalPlaces(2).toNumber(),
         },
         accounts: p.accounts,
+        // 표시 순서대로. 순서 변경(PUT /accounts/order)에 id 를 쓴다
+        accountList: p.accountList,
         // JSON 컬럼 — holding-service 가 배열이 아니면 null 로 정규화해 둔다
         cashAccounts: ((p.summary.cashAccounts ?? []) as unknown as CashAccount[]).map(c => ({ label: c.label, amount: Number(c.amount) })),
         holdings: p.holdings.map(h => ({

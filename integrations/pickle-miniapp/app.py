@@ -329,5 +329,20 @@ def set_cash():
     return reply(client.set_cash(data.get("label"), num(data.get("amount")), portfolio=target))
 
 
+@app.post("/api/reorder_accounts")
+def reorder_accounts():
+    client = make_client()
+    if client is None:
+        return not_connected()
+    data = body()
+    ids = data.get("accountIds")
+    if not isinstance(ids, list) or not ids:
+        return fail("VALIDATION_ERROR", "accountIds 에 계좌 id 전체를 원하는 순서로 넣어 주세요. get_portfolio 의 accountList 로 확인할 수 있어요.")
+    target, err = with_portfolio(client, data.get("portfolio"))
+    if err:
+        return err
+    return reply(client.reorder_accounts(ids, portfolio=target))
+
+
 if __name__ == "__main__":
     app.run(host="127.0.0.1", port=int(os.environ.get("PORT", "5000")))
