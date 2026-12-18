@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom'
 import Decimal from 'decimal.js'
 import { toPng } from 'html-to-image'
 import { toast } from 'sonner'
-import { Share2, Loader2, Braces } from 'lucide-react'
+import { Share2, Loader2, Braces, Percent } from 'lucide-react'
 import { useLanguage } from '@/lib/i18n/context'
 import { useCurrency } from '@/lib/currency/context'
 import { formatCurrency, formatNumber } from '@/lib/utils/formatters'
@@ -58,6 +58,7 @@ export function PortfolioShareButton({ holdings, summary, userName }: Props) {
     const [capturing, setCapturing] = useState(false)
     const [renderCard, setRenderCard] = useState(false)
     const [copyingJson, setCopyingJson] = useState(false)
+    const [copyingWeightJson, setCopyingWeightJson] = useState(false)
 
     const copyAsJson = useCallback(async () => {
         if (copyingJson || holdings.length === 0) {
@@ -94,6 +95,48 @@ export function PortfolioShareButton({ holdings, summary, userName }: Props) {
             setCopyingJson(false)
         }
     }, [copyingJson, holdings, summary, baseCurrency, language, t])
+
+    const copyWeightsAsJson = useCallback(async () => {
+        if (copyingWeightJson) return
+        if (holdings.length === 0 && summary.cashBalance <= 0) {
+            toast.error(t('shareEmptyHoldings'))
+            return
+        }
+        setCopyingWeightJson(true)
+        try {
+            const exRate = summary.exchangeRate || 1435
+            const totalValue = new Decimal(summary.totalValue)
+            const weightPercent = (valueKrw: Decimal) => totalValue.gt(0)
+                ? valueKrw.div(totalValue).times(100).toDecimalPlaces(2).toNumber()
+                : 0
+
+            const payload = holdings
+                .map(h => {
+                    const valueKrw = h.currency === 'USD'
+                        ? new Decimal(h.currentValue).times(exRate)
+                        : new Decimal(h.currentValue)
+                    return {
+                        ticker: h.stockCode,
+                        weightPercent: weightPercent(valueKrw),
+                    }
+                })
+                .sort((a, b) => b.weightPercent - a.weightPercent)
+
+            if (summary.cashBalance > 0) {
+                payload.push({
+                    ticker: '예수금',
+                    weightPercent: weightPercent(new Decimal(summary.cashBalance)),
+                })
+            }
+
+            await navigator.clipboard.writeText(JSON.stringify(payload, null, 2))
+            toast.success(language === 'ko' ? '종목·비중 JSON 복사 완료' : 'Ticker weights JSON copied')
+        } catch {
+            toast.error(language === 'ko' ? '종목·비중 JSON 복사 실패' : 'Ticker weights JSON copy failed')
+        } finally {
+            setCopyingWeightJson(false)
+        }
+    }, [copyingWeightJson, holdings, summary, language, t])
 
     const captureAndShare = useCallback(async () => {
         if (capturing) return
@@ -204,6 +247,19 @@ export function PortfolioShareButton({ holdings, summary, userName }: Props) {
                     ? <Loader2 className="w-4 h-4 animate-spin" />
                     : <Braces className="w-4 h-4" />}
                 JSON
+            </button>
+            <button
+                type="button"
+                onClick={copyWeightsAsJson}
+                disabled={copyingWeightJson}
+                aria-label={language === 'ko' ? '종목·비중 JSON 복사' : 'Copy ticker weights JSON'}
+                title={language === 'ko' ? '종목코드와 보유비중만 JSON으로 복사' : 'Copy only tickers and portfolio weights as JSON'}
+                className="h-9 px-3 inline-flex items-center gap-1.5 bg-card rounded-lg shadow-sm text-foreground text-[0.75rem] font-semibold hover:bg-muted disabled:opacity-50 transition-colors shrink-0"
+            >
+                {copyingWeightJson
+                    ? <Loader2 className="w-4 h-4 animate-spin" />
+                    : <Percent className="w-4 h-4" />}
+                {language === 'ko' ? '비중' : 'Weights'}
             </button>
 
             {renderCard && typeof document !== 'undefined' && createPortal(
