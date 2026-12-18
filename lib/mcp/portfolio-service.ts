@@ -25,7 +25,26 @@ import type { CashAccount } from '@/types/cash'
  * 모든 조회·변이는 where 에 userId 를 포함해 소유권을 강제한다 (IDOR 방어).
  */
 
-export class McpToolError extends Error {}
+/**
+ * 사용자에게 그대로 보여줄 수 있는 도메인 오류.
+ * code 는 REST(피클 미니앱 API)에서 HTTP 상태·에러 코드로 매핑된다 — MCP 는 message 만 쓴다.
+ */
+export class McpToolError extends Error {
+    constructor(message: string, readonly code: McpErrorCode = 'VALIDATION_ERROR') {
+        super(message)
+    }
+}
+
+export type McpErrorCode =
+    | 'VALIDATION_ERROR'
+    | 'STOCK_NOT_FOUND'
+    | 'HOLDING_NOT_FOUND'
+    | 'ACCOUNT_NOT_FOUND'
+    | 'ACCOUNT_AMBIGUOUS'
+    | 'ACCOUNT_REQUIRED'
+    | 'NO_ACCOUNT'
+    | 'INSUFFICIENT_QUANTITY'
+    | 'PORTFOLIO_UNAVAILABLE'
 
 const USD_MARKETS = new Set(['US', 'NAS', 'NYS', 'AMS', 'NASD', 'NYSE', 'AMEX', 'LSE'])
 const currencyOf = (market: string | null | undefined): 'KRW' | 'USD' =>
@@ -96,9 +115,9 @@ function matchAccount(accounts: AccountRow[], name: string): AccountRow {
     if (partial.length === 1) return partial[0]
     const all = accounts.map(a => a.name).join(', ') || '(없음)'
     if (partial.length > 1) {
-        throw new McpToolError(`'${name}'과 일치하는 계좌가 여러 개입니다: ${partial.map(a => a.name).join(', ')}`)
+        throw new McpToolError(`'${name}'과 일치하는 계좌가 여러 개입니다: ${partial.map(a => a.name).join(', ')}`, 'ACCOUNT_AMBIGUOUS')
     }
-    throw new McpToolError(`'${name}' 계좌를 찾을 수 없습니다. 가능한 계좌: ${all}`)
+    throw new McpToolError(`'${name}' 계좌를 찾을 수 없습니다. 가능한 계좌: ${all}`, 'ACCOUNT_NOT_FOUND')
 }
 
 // ───────────────────────── 종목 ─────────────────────────
@@ -149,7 +168,7 @@ async function getStockOrThrow(stockCode: string) {
         select: { stockCode: true, nameKo: true, nameEn: true, market: true },
     })
     if (!stock) {
-        throw new McpToolError(`종목코드 '${stockCode}'를 찾을 수 없습니다. 먼저 search_stock 으로 정확한 stockCode 를 확인하세요.`)
+        throw new McpToolError(`종목코드 '${stockCode}'를 찾을 수 없습니다. 먼저 search_stock 으로 정확한 stockCode 를 확인하세요.`, 'STOCK_NOT_FOUND')
     }
     return stock
 }
@@ -159,7 +178,7 @@ async function getStockOrThrow(stockCode: string) {
 export async function getPortfolio(userId: string) {
     const [result, accounts] = await Promise.all([holdingService.getList(userId), listAccounts(userId)])
     if (!result?.success || !('data' in result) || !result.data) {
-        throw new McpToolError('포트폴리오 조회에 실패했습니다.')
+        throw new McpToolError('포트폴리오 조회에 실패했습니다.', 'PORTFOLIO_UNAVAILABLE')
     }
     const { holdings, summary } = result.data
     return {
@@ -185,6 +204,9 @@ export async function getPortfolio(userId: string) {
             averagePrice: h.averagePrice,
             currentPrice: h.currentPrice,
             purchaseRate: h.currency === 'USD' ? h.purchaseRate : undefined,
+            // 종목 통화 기준 (USD 종목은 달러)
+            currentValue: h.currentValue,
+            profit: h.profit,
             profitRatePct: Number(h.profitRate.toFixed(2)),
         })),
     }
@@ -222,7 +244,7 @@ export async function recordBuy(userId: string, input: RecordBuyInput) {
     }
 
     const accounts = await listAccounts(userId)
-    if (accounts.length === 0) throw new McpToolError('등록된 증권 계좌가 없습니다. 앱에서 계좌를 먼저 만들어주세요.')
+    if (accounts.length === 0) throw new McpToolError('등록된 증권 계좌가 없습니다. 앱에서 계좌를 먼저 만들어주세요.', 'NO_ACCOUNT')
 
     let account: AccountRow
     if (input.accountName) {
@@ -236,7 +258,7 @@ export async function recordBuy(userId: string, input: RecordBuyInput) {
         const ids = new Set(holdingAccounts.map(h => h.accountId))
         if (ids.size === 1) account = accounts.find(a => ids.has(a.id))!
         else if (accounts.length === 1) account = accounts[0]
-        else throw new McpToolError(`어느 계좌에서 매수했는지 accountName 을 지정해주세요. 가능한 계좌: ${accounts.map(a => a.name).join(', ')}`)
+        else throw new McpToolError(`어느 계좌에서 매수했는지 accountName 을 지정해주세요. 가능한 계좌: ${accounts.map(a => a.name).join(', ')}`, 'ACCOUNT_REQUIRED')
     }
 
     const result = await runSerializable(async tx => {
@@ -329,7 +351,7 @@ export async function recordSell(userId: string, input: RecordSellInput) {
         where: { userId, stockCode: stock.stockCode },
         include: { account: { select: { id: true, name: true } } },
     })
-    if (holdings.length === 0) throw new McpToolError(`${stock.nameKo}(${stock.stockCode})을(를) 보유하고 있지 않습니다.`)
+    if (holdings.length === 0) throw new McpToolError(`${stock.nameKo}(${stock.stockCode})을(를) 보유하고 있지 않습니다.`, 'HOLDING_NOT_FOUND')
 
     let target = holdings[0]
     if (input.accountName) {
@@ -339,14 +361,15 @@ export async function recordSell(userId: string, input: RecordSellInput) {
         throw new McpToolError(
             `${stock.nameKo}이(가) 여러 계좌에 있습니다. accountName 을 지정해주세요: ` +
             holdings.map(h => `${h.account.name}(${h.quantity}주)`).join(', '),
+            'ACCOUNT_REQUIRED',
         )
     }
 
     const result = await runSerializable(async tx => {
         const current = await tx.holding.findFirst({ where: { id: target.id, userId } })
-        if (!current) throw new McpToolError('보유 종목을 찾을 수 없습니다.')
+        if (!current) throw new McpToolError('보유 종목을 찾을 수 없습니다.', 'HOLDING_NOT_FOUND')
         if (quantity > current.quantity) {
-            throw new McpToolError(`보유 수량(${current.quantity}주)보다 많이 매도할 수 없습니다.`)
+            throw new McpToolError(`보유 수량(${current.quantity}주)보다 많이 줄일 수 없습니다.`, 'INSUFFICIENT_QUANTITY')
         }
         const remaining = current.quantity - quantity
         if (remaining === 0) {
@@ -365,6 +388,7 @@ export async function recordSell(userId: string, input: RecordSellInput) {
         : undefined
 
     return {
+        holdingId: target.id,
         account: target.account.name,
         stock: `${stock.nameKo} (${stock.stockCode})`,
         currency: result.before.currency,
@@ -400,7 +424,7 @@ export async function setHolding(userId: string, input: SetHoldingInput) {
         where: { id: input.holdingId, userId },
         include: { stock: { select: { nameKo: true } }, account: { select: { name: true } } },
     })
-    if (!before) throw new McpToolError('보유 종목을 찾을 수 없습니다. get_portfolio 로 holdingId 를 확인하세요.')
+    if (!before) throw new McpToolError('보유 종목을 찾을 수 없습니다. get_portfolio 로 holdingId 를 확인하세요.', 'HOLDING_NOT_FOUND')
 
     const after = await prisma.holding.update({ where: { id: before.id }, data })
     await afterMutation(userId)
@@ -417,7 +441,7 @@ export async function deleteHolding(userId: string, holdingId: string) {
         where: { id: holdingId, userId },
         include: { stock: { select: { nameKo: true } }, account: { select: { name: true } } },
     })
-    if (!before) throw new McpToolError('보유 종목을 찾을 수 없습니다. get_portfolio 로 holdingId 를 확인하세요.')
+    if (!before) throw new McpToolError('보유 종목을 찾을 수 없습니다. get_portfolio 로 holdingId 를 확인하세요.', 'HOLDING_NOT_FOUND')
     await prisma.holding.delete({ where: { id: before.id } })
     await afterMutation(userId)
     return {
