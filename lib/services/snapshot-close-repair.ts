@@ -64,6 +64,22 @@ function addDays(date: string, days: number): string {
     return utcDateKey(d)
 }
 
+const etParts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23',
+})
+
+/**
+ * 스냅샷 시각 직전에 끝난 미국 거래일(정규장 16:00 ET 마감 기준, 서머타임은 시간대 변환이 처리).
+ * 크론(21:30~21:35 UTC)은 그날 장 마감 뒤라 UTC 날짜와 같다. 장 마감 전에 찍힌 스냅샷에 UTC
+ * 날짜의 종가를 넣으면 아직 없던 가격이 들어간다 — 2026-06-04 03:02 UTC 재실행 스냅샷이 실제로
+ * 6/4 종가로 채워져 있었다(정답은 6/3 종가). 주말·휴장일이면 resolveClose 가 직전 거래일로 간다.
+ */
+export function marketDateFor(snapshotDate: Date): string {
+    const p = Object.fromEntries(etParts.formatToParts(snapshotDate).map((x) => [x.type, x.value]))
+    const etDate = `${p.year}-${p.month}-${p.day}`
+    return Number(p.hour) >= 16 ? etDate : addDays(etDate, -1)
+}
+
 /**
  * 그날 쓸 확정 종가.
  * - 거래일(tradingDays 에 있음): 그날 행만 인정. 없으면 null — 전날 값으로 덮으면 하루 밀린
@@ -89,7 +105,7 @@ export function planSnapshotRepair(
     closesByCode: Map<string, DailyClose[]>,
     tradingDays: Set<string>,
 ): RepairPlan {
-    const tradingDate = utcDateKey(snapshot.snapshotDate)
+    const tradingDate = marketDateFor(snapshot.snapshotDate)
     const changes: HoldingChange[] = []
     const skipped: RepairPlan['skipped'] = []
     let valueDeltaKrw = new Decimal(0)

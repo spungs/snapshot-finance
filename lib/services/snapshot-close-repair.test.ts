@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import Decimal from 'decimal.js'
-import { planSnapshotRepair, resolveClose, type DailyClose, type RepairSnapshotInput } from './snapshot-close-repair'
+import { marketDateFor, planSnapshotRepair, resolveClose, type DailyClose, type RepairSnapshotInput } from './snapshot-close-repair'
 
 // 실행: npx tsx --test lib/services/snapshot-close-repair.test.ts
 const D = (n: number | string) => new Decimal(n)
@@ -81,4 +81,24 @@ test('정정 대상이 아닌 종목(국내 등, closes 에 없음)은 그대로
     const plan = planSnapshotRepair(snap, closes({ TSLA: [['2026-10-28', 404.22]] }), new Set(['2026-10-28']))
     assert.deepEqual(plan.changes.map((c) => c.stockCode), ['TSLA'])
     assert.equal(plan.totals!.totalValue.toFixed(2), snap.totalValue.plus(D(3.07).times(4).times(1326.81)).toFixed(2))
+})
+
+test('스냅샷 시각 → 직전에 끝난 미국 거래일 (16:00 ET 마감, 서머타임 반영)', () => {
+    // 크론 21:35 UTC: 여름(EDT 17:35)·겨울(EST 16:35) 모두 그날
+    assert.equal(marketDateFor(new Date('2026-06-10T21:35:00Z')), '2026-06-10')
+    assert.equal(marketDateFor(new Date('2026-12-21T21:35:00Z')), '2026-12-21')
+    // 2026-06-04 03:02 UTC 재실행 = ET 6/3 23:02 → 6/3 (UTC 날짜 6/4 의 종가를 넣으면 안 됨)
+    assert.equal(marketDateFor(new Date('2026-06-04T03:02:00Z')), '2026-06-03')
+    // 장중(겨울 20:30 UTC = EST 15:30)은 전날
+    assert.equal(marketDateFor(new Date('2026-12-15T20:30:00Z')), '2026-12-14')
+    // 여름 20:30 UTC = EDT 16:30 → 그날
+    assert.equal(marketDateFor(new Date('2026-07-15T20:30:00Z')), '2026-07-15')
+})
+
+test('장 마감 전 스냅샷은 전 거래일 종가로 맞춤 (6/4 03:02 사례)', () => {
+    const snap = snapshot('2026-06-04', [{ code: 'MSFT', qty: 1, price: 428.05, avg: 400 }])
+    snap.snapshotDate = new Date('2026-06-04T03:02:00Z')
+    const plan = planSnapshotRepair(snap, closes({ MSFT: [['2026-06-03', 427.34], ['2026-06-04', 428.05]] }), new Set(['2026-06-03', '2026-06-04']))
+    assert.equal(plan.tradingDate, '2026-06-03')
+    assert.equal(plan.changes[0]?.newPrice, 427.34)
 })
