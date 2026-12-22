@@ -324,14 +324,14 @@ export function PortfolioClient({ initialHoldings, summary, userName, accounts =
     const hasUsdHolding = useMemo(() => holdings.some(h => h.currency === 'USD'), [holdings])
 
     // baseCurrency 기준 수익률 계산 — KRW면 환차손익 포함, USD면 달러 단순 등락
-    const calcDisplayProfitRate = (h: Holding) => {
+    const calcDisplayProfitRate = (h: Holding, currency = baseCurrency) => {
         const effRate = h.currency === 'USD'
             ? (h.purchaseRate && h.purchaseRate !== 1 ? h.purchaseRate : exRate)
             : 1
-        const cost = baseCurrency === 'KRW'
+        const cost = currency === 'KRW'
             ? (h.currency === 'USD' ? h.totalCost * effRate : h.totalCost)
             : (h.currency === 'USD' ? h.totalCost : h.totalCost / exRate)
-        const value = baseCurrency === 'KRW'
+        const value = currency === 'KRW'
             ? (h.currency === 'USD' ? h.currentValue * exRate : h.currentValue)
             : (h.currency === 'USD' ? h.currentValue : h.currentValue / exRate)
         return cost > 0 ? ((value - cost) / cost) * 100 : 0
@@ -597,6 +597,9 @@ export function PortfolioClient({ initialHoldings, summary, userName, accounts =
         // 수익금: 평가금 - 매입금 (통화 기준 일치)
         const profitDisplay = valueDisplay - costDisplay
         const displayProfitRate = costDisplay > 0 ? (profitDisplay / costDisplay) * 100 : 0
+        // USD 종목은 반대 통화 기준 수익률도 함께 표시 (원화 = 환차손익 포함, 달러 = 주가 등락만)
+        const altCurrency = baseCurrency === 'KRW' ? 'USD' : 'KRW'
+        const altProfitRate = h.currency === 'USD' ? calcDisplayProfitRate(h, altCurrency) : null
         const profitText = profitDisplay >= 0
             ? `+${formatCurrency(profitDisplay, baseCurrency)}`
             : formatCurrency(profitDisplay, baseCurrency)
@@ -696,11 +699,19 @@ export function PortfolioClient({ initialHoldings, summary, userName, accounts =
                             <UpDown value={displayProfitRate} />
                             <span className={cn(
                                 'text-[0.6875rem] font-semibold numeric',
-                                h.profit >= 0 ? 'text-profit' : 'text-loss',
+                                profitDisplay >= 0 ? 'text-profit' : 'text-loss',
                             )}>
                                 {profitText}
                             </span>
                         </div>
+                        {altProfitRate !== null && (
+                            <div className="mt-0.5 text-[0.6875rem] text-muted-foreground numeric">
+                                {language === 'ko' ? (altCurrency === 'USD' ? '달러' : '원화') : altCurrency}{' '}
+                                <span className={altProfitRate >= 0 ? 'text-profit' : 'text-loss'}>
+                                    {altProfitRate >= 0 ? '▲' : '▼'}{Math.abs(altProfitRate).toFixed(2)}%
+                                </span>
+                            </div>
+                        )}
                     </div>
                 </div>
             </div>
