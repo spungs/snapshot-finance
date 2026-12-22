@@ -375,7 +375,8 @@ export function PortfolioClient({ initialHoldings, summary, userName, accounts =
             const first = list[0]
             let totalQty = new Decimal(0)
             let totalCostByCurrency = new Decimal(0)
-            // 가중평균 매입환율 = sum(qty * purchaseRate) / sum(qty) — USD 종목에 한해 의미
+            // 가중평균 매입환율 = sum(달러 매입금 * purchaseRate) / sum(달러 매입금) — USD 종목에 한해 의미.
+            // 수량이 아닌 매입금으로 가중해야 원화 매입금이 계좌별 합과 일치한다.
             let weightedRateNumer = new Decimal(0)
             let totalCurrentValue = new Decimal(0)
             for (const h of list) {
@@ -384,13 +385,12 @@ export function PortfolioClient({ initialHoldings, summary, userName, accounts =
                 totalQty = totalQty.plus(qty)
                 totalCostByCurrency = totalCostByCurrency.plus(avg.times(qty))
                 totalCurrentValue = totalCurrentValue.plus(new Decimal(h.currentValue))
-                if (h.purchaseRate && h.purchaseRate !== 1) {
-                    weightedRateNumer = weightedRateNumer.plus(new Decimal(h.purchaseRate).times(qty))
-                }
+                const rate = h.purchaseRate && h.purchaseRate !== 1 ? h.purchaseRate : exRate
+                weightedRateNumer = weightedRateNumer.plus(avg.times(qty).times(rate))
             }
             const avgPrice = totalQty.gt(0) ? totalCostByCurrency.div(totalQty) : new Decimal(0)
-            const purchaseRate = first.currency === 'USD' && totalQty.gt(0) && weightedRateNumer.gt(0)
-                ? weightedRateNumer.div(totalQty).toNumber()
+            const purchaseRate = first.currency === 'USD' && totalCostByCurrency.gt(0)
+                ? weightedRateNumer.div(totalCostByCurrency).toNumber()
                 : first.purchaseRate
             const totalCost = totalCostByCurrency.toNumber()
             const currentValue = totalCurrentValue.toNumber()
@@ -417,7 +417,7 @@ export function PortfolioClient({ initialHoldings, summary, userName, accounts =
             })
         }
         return merged
-    }, [holdings])
+    }, [holdings, exRate])
 
     // 화면에 그릴 holdings — 모드에 따라 통합 vs 원본
     const baseHoldings = useMemo(() => {
