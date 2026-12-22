@@ -61,11 +61,16 @@ test('휴장일(어느 종목도 행이 없는 날)은 직전 거래일 종가',
     assert.equal(resolveClose([{ date: '2026-09-04', close: 100 }], '2026-09-07', new Set(['2026-09-04'])), 100)
 })
 
-test('20% 넘게 차이 나면 분할 조정가로 보고 고치지 않음', () => {
+test('40% 넘게 차이 나면(분할 등) 고치지 않고, 실적일 시간외 급변(23%)은 고침', () => {
     const snap = snapshot('2026-10-28', [{ code: 'XYZ', qty: 10, price: 100, avg: 90 }])
     const plan = planSnapshotRepair(snap, closes({ XYZ: [['2026-10-28', 10]] }), new Set(['2026-10-28']))
     assert.equal(plan.changes.length, 0)
     assert.match(plan.skipped[0].reason, /^deviation/)
+
+    // 2026-11-04 ZBH: 시간외 89.65 저장 vs 종가 110.15 (+23%) — 정정 대상
+    const zbh = snapshot('2026-11-04', [{ code: 'ZBH', qty: 1, price: 89.65, avg: 100 }])
+    const fixed = planSnapshotRepair(zbh, closes({ ZBH: [['2026-11-04', 110.15]] }), new Set(['2026-11-04']))
+    assert.equal(fixed.changes[0]?.newPrice, 110.15)
 })
 
 test('정정 대상이 아닌 종목(국내 등, closes 에 없음)은 그대로', () => {

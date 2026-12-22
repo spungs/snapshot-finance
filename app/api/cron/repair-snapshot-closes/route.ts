@@ -72,7 +72,7 @@ export async function GET(request: NextRequest) {
         const fetchFailed: string[] = []
         for (const [code, market] of usCodes) {
             try {
-                const rows: Array<{ date: string; close: number }> = await kisClient.getDailyPriceRange(code, market, shiftDays(from, -7), to)
+                const rows: Array<{ date: string; close: number }> = await kisClient.getDailyPriceRange(code, market, shiftDays(from, -7), to, { adjusted: false })
                 const valid = (rows ?? []).filter((r) => Number(r.close) > 0).map((r) => ({ date: r.date, close: Number(r.close) }))
                 if (valid.length > 0) closesByCode.set(code, valid)
                 else fetchFailed.push(code)

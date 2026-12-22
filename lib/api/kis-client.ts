@@ -477,7 +477,14 @@ export class KisClient {
         }
     }
 
-    async getDailyPriceRange(symbol: string, market: 'KOSPI' | 'KOSDAQ' | 'US' | 'NASD' | 'NYSE' | 'AMEX', startDate: string, endDate: string): Promise<any[]> {
+    /**
+     * @param options.adjusted 기본 true(수정주가) — 차트·시뮬레이션처럼 현재 주식 수 기준으로 이어 봐야 할 때.
+     *   false 면 그날 실제 체결된 종가(원주가). KIS 해외 수정주가는 분할뿐 아니라 배당도 소급 반영해
+     *   과거 종가가 몇 % 낮아지므로(2026-06-10 MSFT 397.36 → 395.85), 그 시점 수량·평단을 담은
+     *   스냅샷을 정정할 때는 false 여야 한다. false 면 SPLIT_HISTORY 보정도 하지 않는다.
+     */
+    async getDailyPriceRange(symbol: string, market: 'KOSPI' | 'KOSDAQ' | 'US' | 'NASD' | 'NYSE' | 'AMEX', startDate: string, endDate: string, options: { adjusted?: boolean } = {}): Promise<any[]> {
+        const adjusted = options.adjusted ?? true
         try {
             const token = await this.getAccessToken()
             let formattedData: any[] = []
@@ -507,7 +514,7 @@ export class KisClient {
                         SYMB: symbol,
                         GUBN: '0',
                         BYMD: bymd,
-                        MODP: '1', // 주식분할 조정
+                        MODP: adjusted ? '1' : '0', // 1=수정주가(분할·배당 소급), 0=원주가
                     })
 
                     const response = await fetchWithTimeout(`${BASE_URL}${path}?${params}`, {
@@ -588,7 +595,7 @@ export class KisClient {
                         FID_PERIOD_DIV_CODE: 'D',
                         // 0=수정주가 반영, 1=원주가. 주석이 '수정주가'였지만 값은 반대였다.
                         // 분할 전후가 섞이면 차트에 계단이 생기므로 0 으로 통일한다.
-                        FID_ORG_ADJ_PRC: '0',
+                        FID_ORG_ADJ_PRC: adjusted ? '0' : '1',
                     })
 
                     const response = await fetchWithTimeout(`${BASE_URL}${path}?${params}`, {
@@ -647,7 +654,7 @@ export class KisClient {
             }
 
             // 분할 보정 — 날짜마다 적용 배수가 다르므로 행 단위로 계산한다.
-            if (SPLIT_HISTORY[symbol.toUpperCase()]) {
+            if (adjusted && SPLIT_HISTORY[symbol.toUpperCase()]) {
                 formattedData = formattedData.map((row) => {
                     const d = splitDivisorFor(symbol, row.date)
                     if (d === 1) return row

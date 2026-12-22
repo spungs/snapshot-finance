@@ -51,8 +51,8 @@ export interface RepairPlan {
     totals: { totalValue: Decimal; totalProfit: Decimal; profitRate: Decimal } | null
 }
 
-/** 이 비율 넘게 차이 나면 분할 조정가 등 기준 불일치로 보고 고치지 않는다. */
-export const MAX_DEVIATION = 0.2
+/** 이 비율 넘게 차이 나면 기준 불일치(분할 등, 최소 2배)로 보고 고치지 않는다. 실적일 시간외 급변(±20%대)은 고칠 수 있게 40%. */
+export const MAX_DEVIATION = 0.4
 /** 휴장일에 거슬러 올라가 찾을 최대 일수 (월요일 휴장 → 직전 금요일 = 3일). */
 const HOLIDAY_LOOKBACK_DAYS = 4
 
