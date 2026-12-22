@@ -127,6 +127,7 @@ const profitRate = new Decimal(currentValue)
 - 일간 스냅샷: `GET /api/cron/daily-snapshot` (장 마감 후)
 - 만료 사용자 정리: `GET /api/cron/delete-expired-users`
 - 가격 워밍: `GET /api/cron/update-prices?market=KR|US`
+- 미국 종가 정정: `GET /api/cron/repair-snapshot-closes` (매일 12:00 UTC, 최근 7일 자동 스냅샷의 미국 종목을 확정 종가로 정정. `from/to` 로 과거 수리, 기본 dry-run)
 - 스케줄러: **Supabase pg_cron**이 관리 (참고: 최근 `vercel.json` 제거됨)
 - 모든 실행 결과는 `CronLog` 테이블에 기록
 
