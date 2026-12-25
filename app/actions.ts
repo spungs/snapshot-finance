@@ -5,7 +5,7 @@ import { revalidatePath } from 'next/cache'
 import { auth } from '@/lib/auth'
 import { getPortfolioContext } from '@/lib/portfolio-context'
 import { holdingService } from '@/lib/services/holding-service'
-import { validateCashAmount } from '@/lib/validation/portfolio-input'
+import { validateCashAmount, validateRealizedGainKrw, validateTaxYear } from '@/lib/validation/portfolio-input'
 
 export async function toggleAutoSnapshot(enabled: boolean) {
     const session = await auth()
@@ -74,5 +74,46 @@ export async function updateTargetAsset(amount: number) {
     } catch (error) {
         console.error('Failed to update target asset:', error)
         return { success: false, error: 'Failed to update target asset' }
+    }
+}
+
+export async function upsertCapitalGainsTaxRecord(year: number, realizedGainKrw: number, note?: string) {
+    // 양도소득세는 포트폴리오 데이터 → 관리 대상(portfolioUserId)에 반영
+    const ctx = await getPortfolioContext()
+    if (!ctx) {
+        throw new Error("Unauthorized")
+    }
+
+    const validatedYear = validateTaxYear(year)
+    if (!validatedYear.ok) {
+        return { success: false, error: validatedYear.error }
+    }
+    const validatedGain = validateRealizedGainKrw(realizedGainKrw)
+    if (!validatedGain.ok) {
+        return { success: false, error: validatedGain.error }
+    }
+    const trimmedNote = typeof note === 'string' ? note.trim().slice(0, 200) : ''
+    const noteValue = trimmedNote.length > 0 ? trimmedNote : null
+
+    try {
+        await prisma.capitalGainsTaxRecord.upsert({
+            where: { userId_year: { userId: ctx.portfolioUserId, year: validatedYear.value } },
+            create: {
+                userId: ctx.portfolioUserId,
+                year: validatedYear.value,
+                realizedGainKrw: validatedGain.value,
+                note: noteValue,
+            },
+            update: {
+                realizedGainKrw: validatedGain.value,
+                note: noteValue,
+            },
+        })
+        await holdingService.invalidate(ctx.portfolioUserId)
+        revalidatePath('/dashboard')
+        return { success: true }
+    } catch (error) {
+        console.error('Failed to upsert capital gains tax record:', error)
+        return { success: false, error: 'Failed to update capital gains tax record' }
     }
 }

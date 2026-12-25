@@ -21,12 +21,14 @@ import { StockSearchCombobox } from '@/components/dashboard/stock-search-combobo
 import { FormattedNumberInput } from '@/components/ui/formatted-number-input'
 import { DonutChart } from '@/components/dashboard/donut-chart'
 import { CashBalanceDialog } from '@/components/dashboard/cash-balance-dialog'
+import { CapitalGainsTaxDialog } from '@/components/dashboard/capital-gains-tax-dialog'
+import type { CapitalGainsTaxSummary } from '@/lib/capital-gains-tax'
 import type { CashAccount } from '@/types/cash'
 import { PortfolioShareButton } from '@/components/dashboard/portfolio-share'
 import { BulkImportDialog } from '@/components/dashboard/bulk-import-dialog'
 import { ExchangeRateFootnote } from '@/components/dashboard/exchange-rate-footnote'
 import { AccountSelector, type BrokerageAccountOption } from '@/components/dashboard/account-selector'
-import { Plus, Edit2, Trash2, Loader2, ArrowUp, ArrowDown, MoreVertical, Wallet, Upload, ArrowLeftRight } from 'lucide-react'
+import { Plus, Edit2, Trash2, Loader2, ArrowUp, ArrowDown, MoreVertical, Wallet, Upload, ArrowLeftRight, Receipt } from 'lucide-react'
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -79,6 +81,8 @@ interface Summary {
     exchangeRateUpdatedAt?: string | null
     cashBalance: number
     cashAccounts?: CashAccount[] | null
+    capitalGainsTax?: CapitalGainsTaxSummary | null
+    capitalGainsTaxHistory?: CapitalGainsTaxSummary[]
 }
 
 type SortKey = 'currentValue' | 'totalCost' | 'profit'
@@ -745,6 +749,7 @@ export function PortfolioClient({ initialHoldings, summary, userName, accounts =
                             totalValue: currentSummary.totalValue,
                             cashBalance: currentSummary.cashBalance,
                             exchangeRate: exRate,
+                            capitalGainsTax: currentSummary.capitalGainsTax ?? null,
                         }}
                         userName={userName}
                     />
@@ -946,6 +951,46 @@ export function PortfolioClient({ initialHoldings, summary, userName, accounts =
                         {language === 'ko' ? '수정' : 'Edit'}
                     </button>
                 </CashBalanceDialog>
+            </section>
+
+            {/* Capital gains tax — 양도소득세 (연도별 실현차익, 예상 세액은 추정치) */}
+            <section className="mx-4 mb-4 p-4 bg-card rounded-2xl flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-9 h-9 rounded-full bg-accent-soft flex items-center justify-center shrink-0">
+                        <Receipt className="w-4 h-4 text-primary" strokeWidth={2} />
+                    </div>
+                    <div className="min-w-0">
+                        <div className="text-[0.8125rem] font-medium text-muted-foreground">
+                            {t('capitalGainsTax')}
+                            {currentSummary.capitalGainsTax
+                                ? ` · ${currentSummary.capitalGainsTax.year}${language === 'ko' ? '년' : ''}`
+                                : ''}
+                        </div>
+                        <div className="font-serif text-lg font-semibold text-foreground mt-0.5 numeric truncate">
+                            {currentSummary.capitalGainsTax
+                                ? formatCurrency(currentSummary.capitalGainsTax.estimatedTaxKrw, 'KRW')
+                                : t('capitalGainsTaxEmpty')}
+                        </div>
+                        {currentSummary.capitalGainsTax && (
+                            <div className="text-[0.6875rem] text-muted-foreground numeric truncate">
+                                {t('realizedGain')} {formatCurrency(currentSummary.capitalGainsTax.realizedGainKrw, 'KRW')}
+                                {' · '}{language === 'ko' ? '추정치' : 'estimate'}
+                            </div>
+                        )}
+                    </div>
+                </div>
+                <CapitalGainsTaxDialog
+                    records={currentSummary.capitalGainsTaxHistory ?? []}
+                    onRefresh={refresh}
+                >
+                    <button
+                        type="button"
+                        className="text-[0.6875rem] font-bold tracking-wide text-primary px-3 py-2 inline-flex items-center gap-1 min-h-[40px] hover:bg-accent-soft transition-colors shrink-0"
+                    >
+                        <Edit2 className="w-3.5 h-3.5" />
+                        {language === 'ko' ? '수정' : 'Edit'}
+                    </button>
+                </CapitalGainsTaxDialog>
             </section>
 
             {/* Holdings header — Row1: 카운트 / Row2: (다중계좌) 좌 토글-우 정렬 또는 (단일계좌) 우 정렬 */}

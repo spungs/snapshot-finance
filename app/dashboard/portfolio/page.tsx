@@ -66,6 +66,8 @@ async function PortfolioContent({
     exchangeRateUpdatedAt: data?.summary?.exchangeRateUpdatedAt ?? null,
     cashBalance: Number(data?.summary?.cashBalance ?? 0),
     cashAccounts: (data?.summary?.cashAccounts as CashAccount[] | null) ?? null,
+    capitalGainsTax: data?.summary?.capitalGainsTax ?? null,
+    capitalGainsTaxHistory: data?.summary?.capitalGainsTaxHistory ?? [],
   }
 
   const holdings = (data?.holdings ?? []).map((h: any) => ({

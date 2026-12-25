@@ -30,6 +30,7 @@ model User {
   deletedAt             DateTime?
   grantedAccess         PortfolioAccess[]   @relation("AccessOwner")   // 내가 남에게 위임한 것
   receivedAccess        PortfolioAccess[]   @relation("AccessGrantee") // 남이 나에게 위임한 것
+  capitalGainsTaxRecords CapitalGainsTaxRecord[]
 
   @@map("users")
 }
@@ -49,6 +50,22 @@ model PortfolioAccess {
   @@unique([ownerId, granteeId])
   @@index([granteeId])
   @@map("portfolio_access")
+}
+
+// 양도소득세 — 사람 단위로 1년치 실현손익을 합산해 과세하므로 사용자×연도 단위로 기록한다.
+// 실현차익(원화)만 저장하고 예상 세액은 (차익 - 250만원) × 22% 로 계산한다(lib/capital-gains-tax.ts).
+model CapitalGainsTaxRecord {
+  id              String   @id @default(cuid())
+  userId          String
+  year            Int
+  realizedGainKrw Decimal  @db.Decimal(15, 2)
+  note            String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, year])
+  @@map("capital_gains_tax_records")
 }
 
 model Account {

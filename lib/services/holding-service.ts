@@ -10,6 +10,7 @@ import {
     type PriceCacheEntry,
 } from '@/lib/cache'
 import Decimal from 'decimal.js'
+import { toCapitalGainsTaxSummary } from '@/lib/capital-gains-tax'
 
 // 가격 조회: 우선 Redis(stock:price:{code}) → 미스 시 KIS 직접 호출.
 // cron 미실행 / 캐시 만료 / 신규 보유 종목 등 어떤 상태에서도 동작 보장.
@@ -123,7 +124,7 @@ const holdingServiceInternal = {
     async _compute(userId: string) {
         try {
             // holdings·user를 한 번에 — 별개의 await 두 번을 묶어 round trip 절감
-            const [holdings, user] = await Promise.all([
+            const [holdings, user, capitalGainsTaxRecords] = await Promise.all([
                 prisma.holding.findMany({
                     where: { userId },
                     include: { stock: true, account: { select: { id: true, name: true } } },
@@ -132,8 +133,25 @@ const holdingServiceInternal = {
                 prisma.user.findUnique({
                     where: { id: userId },
                     select: { cashBalance: true, cashAccounts: true, targetAsset: true }
-                })
+                }),
+                // 양도소득세 연도별 기록 — 마이그레이션 미적용 환경에서도 보유 조회가 죽지 않게 폴백
+                prisma.capitalGainsTaxRecord.findMany({
+                    where: { userId },
+                    select: { year: true, realizedGainKrw: true, note: true },
+                    orderBy: { year: 'desc' },
+                }).catch(() => [] as Array<{ year: number; realizedGainKrw: unknown; note: string | null }>),
             ])
+
+            const capitalGainsTaxHistory = capitalGainsTaxRecords.map((r: { year: number; realizedGainKrw: unknown; note: string | null }) => toCapitalGainsTaxSummary({
+                year: r.year,
+                realizedGainKrw: new Decimal(String(r.realizedGainKrw)).toNumber(),
+                note: r.note,
+            }))
+            // summary 대표값은 올해 기록 우선, 없으면 최신 연도 기록
+            const currentYear = new Date().getFullYear()
+            const capitalGainsTax = capitalGainsTaxHistory.find((r: { year: number }) => r.year === currentYear)
+                ?? capitalGainsTaxHistory[0]
+                ?? null
 
             const cashBalance = user?.cashBalance ? new Decimal(user.cashBalance.toString()) : new Decimal(0)
             const targetAsset = user?.targetAsset ? new Decimal(user.targetAsset.toString()) : new Decimal(0)
@@ -292,6 +310,8 @@ const holdingServiceInternal = {
                         cashBalance: cashBalance.toNumber(),
                         cashAccounts,
                         targetAsset: targetAsset.toNumber(),
+                        capitalGainsTax,
+                        capitalGainsTaxHistory,
                     },
                 },
             }

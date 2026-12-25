@@ -27,6 +27,11 @@ interface ShareSummary {
     totalValue: number
     cashBalance: number
     exchangeRate: number
+    capitalGainsTax?: {
+        year: number
+        realizedGainKrw: number
+        estimatedTaxKrw: number
+    } | null
 }
 
 interface Props {
@@ -75,6 +80,13 @@ export function PortfolioShareButton({ holdings, summary, userName }: Props) {
                     totalCost: summary.totalCost,
                     cashBalance: summary.cashBalance,
                     exchangeRate: summary.exchangeRate,
+                    capitalGainsTax: summary.capitalGainsTax
+                        ? {
+                            year: summary.capitalGainsTax.year,
+                            realizedGainKrw: summary.capitalGainsTax.realizedGainKrw,
+                            estimatedTaxKrw: summary.capitalGainsTax.estimatedTaxKrw,
+                        }
+                        : null,
                 },
                 holdings: holdings.map(h => ({
                     stockCode: h.stockCode,

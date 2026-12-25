@@ -51,6 +51,23 @@ export function validateCashAmount(v: unknown): ValidationResult<number> {
     return { ok: true, value: n }
 }
 
+// 양도소득세 실현차익 — 손실이면 음수도 가능하므로 cashAmount 하한(0)을 적용하지 않는다.
+// 상한은 Decimal(15,2) 한도 안쪽인 cashAmount 상한을 재사용한다.
+export function validateRealizedGainKrw(v: unknown): ValidationResult<number> {
+    const n = toFiniteNumber(v)
+    if (n === null) return { ok: false, error: '실현차익이 올바른 숫자가 아닙니다.' }
+    if (Math.abs(n) > LIMITS.cashAmount.max) return { ok: false, error: '실현차익이 허용 범위를 초과했습니다.' }
+    return { ok: true, value: n }
+}
+
+export function validateTaxYear(v: unknown): ValidationResult<number> {
+    const n = toFiniteNumber(v)
+    if (n === null || !Number.isInteger(n)) return { ok: false, error: '연도가 올바르지 않습니다.' }
+    const currentYear = new Date().getFullYear()
+    if (n < 2000 || n > currentYear + 1) return { ok: false, error: '연도가 허용 범위를 벗어났습니다.' }
+    return { ok: true, value: n }
+}
+
 export function validateCurrency(v: unknown): ValidationResult<'KRW' | 'USD'> {
     if (v === 'KRW' || v === 'USD') return { ok: true, value: v }
     return { ok: false, error: '통화는 KRW 또는 USD만 허용됩니다.' }
