@@ -153,24 +153,28 @@ export function CapitalGainsTaxDialog({ records, trigger, children, onRefresh }:
                         {records.length === 0 ? (
                             <p className="text-sm text-muted-foreground">{t('capitalGainsTaxEmpty')}</p>
                         ) : (
-                            records.map(r => (
-                                <button
-                                    key={r.year}
-                                    type="button"
-                                    onClick={() => handleYearChange(String(r.year))}
-                                    className="flex items-center justify-between gap-2 text-sm py-1 text-left hover:bg-muted rounded px-1 -mx-1"
-                                >
-                                    <span className="numeric font-medium">
-                                        {r.year}{language === 'ko' ? '년' : ''}
-                                    </span>
-                                    <span className="numeric text-muted-foreground">
-                                        {t('realizedGain')} {formatCurrency(r.realizedGainKrw, 'KRW')}
-                                    </span>
-                                    <span className="numeric font-semibold">
-                                        {formatCurrency(r.estimatedTaxKrw, 'KRW')}
-                                    </span>
-                                </button>
-                            ))
+                            // 줄마다 justify-between 이면 금액 길이에 따라 가운데 칸이 흔들린다 —
+                            // 세 칸을 모든 줄이 공유하는 격자(subgrid)로 두고 금액은 오른쪽 정렬.
+                            <div className="grid grid-cols-[auto_1fr_auto] gap-x-3">
+                                {records.map(r => (
+                                    <button
+                                        key={r.year}
+                                        type="button"
+                                        onClick={() => handleYearChange(String(r.year))}
+                                        className="col-span-3 grid grid-cols-subgrid items-center text-sm py-1 text-left hover:bg-muted rounded px-1 -mx-1"
+                                    >
+                                        <span className="numeric font-medium">
+                                            {r.year}{language === 'ko' ? '년' : ''}
+                                        </span>
+                                        <span className="numeric text-muted-foreground text-right">
+                                            {t('realizedGain')} {formatCurrency(r.realizedGainKrw, 'KRW')}
+                                        </span>
+                                        <span className="numeric font-semibold text-right">
+                                            {formatCurrency(r.estimatedTaxKrw, 'KRW')}
+                                        </span>
+                                    </button>
+                                ))}
+                            </div>
                         )}
                     </div>
                     <DialogFooter>
