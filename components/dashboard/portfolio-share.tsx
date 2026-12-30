@@ -123,35 +123,40 @@ export function PortfolioShareButton({ holdings, summary, userName }: Props) {
                 : 0
 
             // holdings 는 계좌×종목 row 라 같은 종목이 여러 계좌에 있으면 중복된다.
-            // 화면 도넛처럼 종목 단위로 합산한 뒤 비중을 계산한다.
-            const valueByTicker = new Map<string, Decimal>()
+            // 화면 도넛처럼 종목 단위로 평가금·보유 개수를 합산한 뒤 비중을 계산한다.
+            // 평단·금액은 복사하지 않는다.
+            const byTicker = new Map<string, { valueKrw: Decimal; quantity: Decimal }>()
             for (const h of holdings) {
                 const valueKrw = h.currency === 'USD'
                     ? new Decimal(h.currentValue).times(exRate)
                     : new Decimal(h.currentValue)
-                valueByTicker.set(
-                    h.stockCode,
-                    (valueByTicker.get(h.stockCode) ?? new Decimal(0)).plus(valueKrw),
-                )
+                const entry = byTicker.get(h.stockCode)
+                    ?? { valueKrw: new Decimal(0), quantity: new Decimal(0) }
+                entry.valueKrw = entry.valueKrw.plus(valueKrw)
+                entry.quantity = entry.quantity.plus(h.quantity)
+                byTicker.set(h.stockCode, entry)
             }
-            const payload = [...valueByTicker.entries()]
-                .map(([ticker, valueKrw]) => ({
-                    ticker,
-                    weightPercent: weightPercent(valueKrw),
-                }))
-                .sort((a, b) => b.weightPercent - a.weightPercent)
+            const payload: { ticker: string; quantity: number | null; weightPercent: number }[] =
+                [...byTicker.entries()]
+                    .map(([ticker, { valueKrw, quantity }]) => ({
+                        ticker,
+                        quantity: quantity.toNumber(),
+                        weightPercent: weightPercent(valueKrw),
+                    }))
+                    .sort((a, b) => b.weightPercent - a.weightPercent)
 
             if (summary.cashBalance > 0) {
                 payload.push({
                     ticker: '예수금',
+                    quantity: null,
                     weightPercent: weightPercent(new Decimal(summary.cashBalance)),
                 })
             }
 
             await navigator.clipboard.writeText(JSON.stringify(payload, null, 2))
-            toast.success(language === 'ko' ? '종목·비중 JSON 복사 완료' : 'Ticker weights JSON copied')
+            toast.success(language === 'ko' ? '종목·개수·비중 JSON 복사 완료' : 'Ticker quantities and weights JSON copied')
         } catch {
-            toast.error(language === 'ko' ? '종목·비중 JSON 복사 실패' : 'Ticker weights JSON copy failed')
+            toast.error(language === 'ko' ? '종목·개수·비중 JSON 복사 실패' : 'Ticker quantities and weights JSON copy failed')
         } finally {
             setCopyingWeightJson(false)
         }
@@ -271,8 +276,8 @@ export function PortfolioShareButton({ holdings, summary, userName }: Props) {
                 type="button"
                 onClick={copyWeightsAsJson}
                 disabled={copyingWeightJson}
-                aria-label={language === 'ko' ? '종목·비중 JSON 복사' : 'Copy ticker weights JSON'}
-                title={language === 'ko' ? '종목코드와 보유비중만 JSON으로 복사' : 'Copy only tickers and portfolio weights as JSON'}
+                aria-label={language === 'ko' ? '종목·개수·비중 JSON 복사' : 'Copy ticker quantities and weights JSON'}
+                title={language === 'ko' ? '종목코드·보유 개수·보유비중만 JSON으로 복사' : 'Copy only tickers, quantities and portfolio weights as JSON'}
                 className="h-9 px-2 sm:px-3 inline-flex items-center gap-1.5 bg-card rounded-lg shadow-sm text-foreground text-[0.75rem] font-semibold hover:bg-muted disabled:opacity-50 transition-colors shrink-0"
             >
                 {copyingWeightJson
